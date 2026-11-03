@@ -1,12 +1,12 @@
 # ujarimod-web
 
-First version of the Ujarimod web client: sign-up and sign-in, email verification, the Friendly queue, playing a game on a board with clocks, draw offers and resignation, player profiles with recent games, the leaderboard, Swiss tournaments (list, detail, register/withdraw, pairings, standings, the player's current tournament game; an admin can create one) and the notifications inbox with the optional-email preference. Georgian UI. Design notes: Bible `web-client.md`.
+First version of the Ujarimod web client: passwordless sign-in (an emailed code or magic link, or Google), choosing a handle and, in the closed beta, entering an invitation code on the first login, a TOTP step for admins, the Friendly queue, playing a game on a board with clocks, draw offers and resignation, player profiles with recent games, the leaderboard, Swiss tournaments (list, detail, register/withdraw, pairings, standings, the player's current tournament game; an admin can create one) and the notifications inbox with the optional-email preference. Georgian UI. Design notes: Bible `web-client.md`.
 
 Stack: Vite 7, React 19, TypeScript, React Router 7, [react-chessboard](https://github.com/Clariity/react-chessboard) (MIT) for the board and [chess.js](https://github.com/jhlywa/chess.js) (BSD-2) to check a move locally before it is sent. The server stays the authority: every move goes to Game through the Gateway, and the board always shows the newest snapshot by `game_version`.
 
 ## Run locally
 
-The dev stack (`../ujarimod/dev/compose.yaml`) and the services must be running — at least Identity (:8082), Gateway (:8080, default `identity` auth mode), Game, Matchmaking, Rating and Projections; Notifications for verification emails (Mailpit http://127.0.0.1:8025).
+The dev stack (`../ujarimod/dev/compose.yaml`) and the services must be running — at least Identity (:8082), Gateway (:8080, default `identity` auth mode), Game, Matchmaking, Rating, Projections and Notifications, which sends the login code (Mailpit http://127.0.0.1:8025; or run Identity with `UJR_IDENTITY_DEV_LOG_VERIFY_TOKENS=true` and read the code from its log). With `UJR_IDENTITY_INVITE_ONLY=true` a first login needs a code from `identity invite create`.
 
 ```bash
 npm ci
@@ -15,7 +15,7 @@ npm run dev        # http://localhost:5173
 
 The dev server proxies `/v1` to Identity and `/ws` to the Gateway, so the page, the API and the socket share one origin and the refresh cookie (path `/v1/session`, HttpOnly, SameSite=Strict) works. Run Identity with `UJR_IDENTITY_COOKIE_SECURE=false` on plain http. Other targets: `UJR_WEB_IDENTITY_URL`, `UJR_WEB_GATEWAY_URL`.
 
-**Playing alone:** `node scripts/sparring-bot.mjs --pool 3+2 [--casual] [--games 3]` registers a bot account, joins that queue and plays random legal moves, preferring captures and checks. `--tournament <id>` registers the bot for that tournament instead and plays every game it is assigned until the tournament ends.
+**Playing alone:** `node scripts/sparring-bot.mjs --pool 3+2 [--casual] [--games 3] [--invite <code>]` creates a bot account (it reads its login code from Mailpit), joins that queue and plays random legal moves, preferring captures and checks. `--tournament <id>` registers the bot for that tournament instead and plays every game it is assigned until the tournament ends.
 
 **Trying tournaments:** grant a test account the admin role (`identity role grant <email> admin <reason>`, see the Identity README); it then sees a create form under Tournaments. Tournament refuses a start sooner than `UJR_TOURNAMENT_MIN_LEAD_TIME` (20 minutes by default) and closes registration 15 minutes before it.
 
@@ -30,7 +30,8 @@ CI (`.github/workflows/ci.yml`) runs `npm ci`, the typecheck, the tests and the 
 
 | Concern | How |
 |---|---|
-| Session | Access token in memory only, renewed through `POST /v1/session/refresh` a minute before expiry; a reload signs back in from the cookie |
+| Login | `/login`: email → `POST /v1/login/email` → 6-digit code → `POST /v1/login/code`; the email's magic link opens `/login/link#token=…`. Google is a full-page visit to `/v1/login/google/start` (button shown only when `GET /v1/login/options` says so); Identity sends the browser back to `/login/done` (cookie set), `/login/signup#ticket=…` or `/login#error=…`. A first login continues on `/login/signup` (handle, optional display name, invitation code in the beta), an admin on `/login/totp`. Tickets travel in router state or the fragment and are wiped from the address bar |
+| Session | Access token in memory only, renewed through `POST /v1/session/refresh` a minute before expiry; a reload signs back in from the cookie. A socket closed with `session revoked` (logout elsewhere, suspension) ends in the login page once refresh fails |
 | Socket | One WebSocket per tab (`ujr.client.v1`); requests matched by `request_id`; reconnect with jittered backoff, then re-authenticate and re-subscribe |
 | Commands | Envelope (`command_id`, `issued_at`, `expires_at`) created once; on a lost game reply the client asks `command.status` before anything else. Tournament and notification commands have no `command.status`: a lost reply (`UNKNOWN`, socket gone, `RECOVERY_REQUIRED`) resends the same envelope unchanged and the service answers with its stored outcome |
 | Requests | At most 6 in flight per socket, the rest wait in the client: the Gateway refuses more than its bound (8) with `OVERLOADED` |

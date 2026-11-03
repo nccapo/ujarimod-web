@@ -66,10 +66,13 @@ export class Gateway {
   private inFlight = 0
   private slots: (() => void)[] = []
   private closed = false
+  // After the Gateway closed the socket for a revoked session, the next
+  // authentication asks Identity again instead of reusing the cached token.
+  private forceRefresh = false
   status: Status = 'connecting'
   playerId = ''
 
-  constructor(private token: () => Promise<string>) {}
+  constructor(private token: (force?: boolean) => Promise<string>) {}
 
   start() {
     this.closed = false
@@ -159,8 +162,9 @@ export class Gateway {
       }
       this.emit(m.type, m)
     }
-    ws.onclose = () => {
+    ws.onclose = (ev) => {
       if (this.ws !== ws) return
+      if (ev.reason === 'session revoked') this.forceRefresh = true
       this.setStatus('offline')
       this.waiters.forEach((w) => w({ type: 'error', code: 'DISCONNECTED' }))
       this.waiters.clear()
@@ -172,7 +176,8 @@ export class Gateway {
 
   private async authenticate() {
     try {
-      const token = await this.token()
+      const token = await this.token(this.forceRefresh)
+      this.forceRefresh = false
       this.ws?.send(JSON.stringify({ type: 'connection.authenticate', request_id: crypto.randomUUID(), token }))
     } catch {
       this.ws?.close()

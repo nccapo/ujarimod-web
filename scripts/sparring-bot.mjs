@@ -2,8 +2,10 @@
 //
 //   node scripts/sparring-bot.mjs [--pool 1+0] [--casual] [--games 1]
 //   node scripts/sparring-bot.mjs --tournament <tournament_id>
+//   (add --invite <code> when Identity runs with UJR_IDENTITY_INVITE_ONLY)
 //
-// It registers its own account in Identity, signs in, joins the Friendly
+// It creates its own account in Identity by email code (read from the dev
+// stack's Mailpit, so Notifications must be running), joins the Friendly
 // queue for the pool through the Gateway, and plays random legal moves
 // (preferring captures and checks) until the game ends; then it queues
 // again until --games are played. Mates and resigns nothing: it plays on.
@@ -20,24 +22,48 @@ const rated = !process.argv.includes('--casual')
 const games = Number(arg('games', '1'))
 const tournament = arg('tournament', '')
 const identityURL = arg('identity', 'http://127.0.0.1:8082')
+const mailpitURL = arg('mailpit', 'http://127.0.0.1:8025')
+const invite = arg('invite', '') // needed when Identity runs invite-only
 const gatewayURL = arg('gateway', 'ws://127.0.0.1:8080/ws')
 
 const suffix = Math.random().toString(36).slice(2, 8)
-const account = { email: `sparring_${suffix}@example.test`, password: crypto.randomUUID(), handle: `sparring_${suffix}` }
+const account = { email: `sparring_${suffix}@example.test`, handle: `sparring_${suffix}` }
+let refreshCookie = ''
 
 async function api(path, body) {
-  const res = await fetch(identityURL + path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Ujarimod-Client': 'sparring-bot', Origin: 'http://localhost:5173' },
-    body: JSON.stringify(body),
-  })
+  const headers = { 'Content-Type': 'application/json', 'X-Ujarimod-Client': 'sparring-bot', Origin: 'http://localhost:5173' }
+  if (refreshCookie) headers.Cookie = refreshCookie
+  const res = await fetch(identityURL + path, { method: 'POST', headers, body: body ? JSON.stringify(body) : undefined })
+  const cookie = res.headers.getSetCookie().find((c) => c.startsWith('ujr_refresh='))
+  if (cookie) refreshCookie = cookie.split(';')[0]
   const text = await res.text()
   if (!res.ok) throw new Error(`${path}: ${res.status} ${text}`)
   return text ? JSON.parse(text) : {}
 }
 
-await api('/v1/accounts', { ...account, display_name: '🤖 Sparring' })
-const { access_token: token } = await api('/v1/session', { email: account.email, password: account.password })
+// loginCode waits for the login email in Mailpit and returns its code.
+async function loginCode(email) {
+  for (let i = 0; i < 40; i++) {
+    const found = await fetch(`${mailpitURL}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}&limit=1`).then((r) => r.json())
+    const id = found.messages?.[0]?.ID
+    if (id) {
+      const msg = await fetch(`${mailpitURL}/api/v1/message/${id}`).then((r) => r.json())
+      const code = /^ {4}(\d{6})$/m.exec(msg.Text ?? '')?.[1]
+      if (code) return code
+    }
+    await new Promise((r) => setTimeout(r, 500))
+  }
+  throw new Error(`no login email for ${email} in Mailpit (${mailpitURL}); is Notifications running?`)
+}
+
+await api('/v1/login/email', { email: account.email })
+const step = await api('/v1/login/code', { email: account.email, code: await loginCode(account.email) })
+const { access_token: token } = await api('/v1/login/signup', {
+  ticket: step.ticket,
+  handle: account.handle,
+  display_name: '🤖 Sparring',
+  invite_code: invite,
+})
 console.log(`signed in as ${account.handle}; ${tournament ? `tournament ${tournament}` : `pool ${minutes}+${inc} ${rated ? 'rated' : 'casual'}`}`)
 
 const ws = new WebSocket(gatewayURL, 'ujr.client.v1')
@@ -68,7 +94,7 @@ await new Promise((resolve) => {
 // Access tokens live 10 minutes: sign in again when the Gateway asks, so a
 // bot waiting for a tournament round keeps its socket.
 on('connection.reauth-required', async () => {
-  const { access_token } = await api('/v1/session', { email: account.email, password: account.password })
+  const { access_token } = await api('/v1/session/refresh')
   ws.send(JSON.stringify({ type: 'connection.authenticate', request_id: crypto.randomUUID(), token: access_token }))
 })
 ws.onclose = () => {

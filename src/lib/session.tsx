@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Gateway, type Status } from './gateway'
-import { identity, type Me, type Tokens } from './identity'
+import { ApiError, identity, type Me, type Tokens } from './identity'
 
 // The signed-in player: an in-memory access token renewed through the
 // refresh cookie, the account from /v1/me and one Gateway socket.
@@ -10,7 +10,10 @@ type Session = {
   loading: boolean
   gateway: Gateway | null
   status: Status
-  login: (email: string, password: string) => Promise<void>
+  /** signIn keeps the tokens of a finished login step. */
+  signIn: (t: Tokens) => Promise<void>
+  /** resume signs in from the refresh cookie (after Google sign-in). */
+  resume: () => Promise<void>
   logout: () => Promise<void>
   reloadMe: () => Promise<void>
 }
@@ -41,13 +44,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     tokens.current = { token: t.access_token, expires: Date.now() + t.expires_in * 1000 }
   }
 
-  // token returns an access token valid for at least another minute.
-  const token = useCallback(async () => {
+  // token returns an access token valid for at least another minute. A
+  // refused refresh (logged out elsewhere, suspended) signs this tab out.
+  const token = useCallback(async (force = false) => {
     const t = tokens.current
-    if (t && t.expires - Date.now() > 60_000) return t.token
-    const fresh = await identity.refresh()
-    keep(fresh)
-    return fresh.access_token
+    if (!force && t && t.expires - Date.now() > 60_000) return t.token
+    try {
+      const fresh = await identity.refresh()
+      keep(fresh)
+      return fresh.access_token
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        tokens.current = null
+        setMe(null)
+      }
+      throw e
+    }
   }, [])
 
   const reloadMe = useCallback(async () => {
@@ -86,8 +98,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       gateway,
       status,
       reloadMe,
-      login: async (email, password) => {
-        const t = await identity.login(email, password)
+      signIn: async (t) => {
+        keep(t)
+        setMe(await identity.me(t.access_token))
+      },
+      resume: async () => {
+        const t = await identity.refresh()
         keep(t)
         setMe(await identity.me(t.access_token))
       },

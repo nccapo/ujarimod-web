@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom'
-import { Login, Register, VerifyEmail } from './pages/Auth'
+import { GoogleDone, Login, LoginLink, Signup, TOTP, VerifyEmail } from './pages/Auth'
 import { Game } from './pages/Game'
 import { Lobby } from './pages/Lobby'
 import { Inbox, InboxBadge } from './pages/Inbox'
@@ -40,7 +40,11 @@ export function App() {
         <Routes>
           <Route path="/" element={<Navigate to={me ? '/play' : '/login'} replace />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
+          <Route path="/login/link" element={<LoginLink />} />
+          <Route path="/login/signup" element={<Signup />} />
+          <Route path="/login/totp" element={<TOTP />} />
+          <Route path="/login/done" element={<GoogleDone />} />
+          <Route path="/register" element={<Navigate to="/login" replace />} />
           <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/play" element={<Private><Lobby /></Private>} />
           <Route path="/game/:id" element={<Private><Game /></Private>} />
