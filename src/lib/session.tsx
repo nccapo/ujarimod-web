@@ -1,0 +1,103 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Gateway, type Status } from './gateway'
+import { identity, type Me, type Tokens } from './identity'
+
+// The signed-in player: an in-memory access token renewed through the
+// refresh cookie, the account from /v1/me and one Gateway socket.
+
+type Session = {
+  me: Me | null
+  loading: boolean
+  gateway: Gateway | null
+  status: Status
+  login: (email: string, password: string) => Promise<void>
+  logout: () => Promise<void>
+  reloadMe: () => Promise<void>
+}
+
+const Ctx = createContext<Session | null>(null)
+
+export function useSession(): Session {
+  const s = useContext(Ctx)
+  if (!s) throw new Error('useSession outside SessionProvider')
+  return s
+}
+
+/** useGateway is the socket of a signed-in page. */
+export function useGateway(): Gateway {
+  const g = useSession().gateway
+  if (!g) throw new Error('not signed in')
+  return g
+}
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [me, setMe] = useState<Me | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [status, setStatus] = useState<Status>('connecting')
+  const [gateway, setGateway] = useState<Gateway | null>(null)
+  const tokens = useRef<{ token: string; expires: number } | null>(null)
+
+  const keep = (t: Tokens) => {
+    tokens.current = { token: t.access_token, expires: Date.now() + t.expires_in * 1000 }
+  }
+
+  // token returns an access token valid for at least another minute.
+  const token = useCallback(async () => {
+    const t = tokens.current
+    if (t && t.expires - Date.now() > 60_000) return t.token
+    const fresh = await identity.refresh()
+    keep(fresh)
+    return fresh.access_token
+  }, [])
+
+  const reloadMe = useCallback(async () => {
+    setMe(await identity.me(await token()))
+  }, [token])
+
+  // On load, an existing refresh cookie signs the player back in.
+  useEffect(() => {
+    identity
+      .refresh()
+      .then(async (t) => {
+        keep(t)
+        setMe(await identity.me(t.access_token))
+      })
+      .catch(() => setMe(null))
+      .finally(() => setLoading(false))
+  }, [])
+
+  useEffect(() => {
+    if (!me) return
+    const g = new Gateway(token)
+    const off = g.on('status', (m) => setStatus(m.status as Status))
+    g.start()
+    setGateway(g)
+    return () => {
+      off()
+      g.stop()
+      setGateway(null)
+    }
+  }, [me?.account_id, token]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const value = useMemo<Session>(
+    () => ({
+      me,
+      loading,
+      gateway,
+      status,
+      reloadMe,
+      login: async (email, password) => {
+        const t = await identity.login(email, password)
+        keep(t)
+        setMe(await identity.me(t.access_token))
+      },
+      logout: async () => {
+        await identity.logout().catch(() => undefined)
+        tokens.current = null
+        setMe(null)
+      },
+    }),
+    [me, loading, gateway, status, reloadMe],
+  )
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}

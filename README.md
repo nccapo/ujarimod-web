@@ -1,0 +1,37 @@
+# ujarimod-web
+
+First version of the Ujarimod web client: sign-up and sign-in, email verification, the Friendly queue, playing a game on a board with clocks, draw offers and resignation, player profiles with recent games, and the leaderboard. Georgian UI. Design notes: Bible `web-client.md`.
+
+Stack: Vite 7, React 19, TypeScript, React Router 7, [react-chessboard](https://github.com/Clariity/react-chessboard) (MIT) for the board and [chess.js](https://github.com/jhlywa/chess.js) (BSD-2) to check a move locally before it is sent. The server stays the authority: every move goes to Game through the Gateway, and the board always shows the newest snapshot by `game_version`.
+
+## Run locally
+
+The dev stack (`../ujarimod/dev/compose.yaml`) and the services must be running — at least Identity (:8082), Gateway (:8080, default `identity` auth mode), Game, Matchmaking, Rating and Projections; Notifications for verification emails (Mailpit http://127.0.0.1:8025).
+
+```bash
+npm ci
+npm run dev        # http://localhost:5173
+```
+
+The dev server proxies `/v1` to Identity and `/ws` to the Gateway, so the page, the API and the socket share one origin and the refresh cookie (path `/v1/session`, HttpOnly, SameSite=Strict) works. Run Identity with `UJR_IDENTITY_COOKIE_SECURE=false` on plain http. Other targets: `UJR_WEB_IDENTITY_URL`, `UJR_WEB_GATEWAY_URL`.
+
+**Playing alone:** `node scripts/sparring-bot.mjs --pool 3+2 [--casual] [--games 3]` registers a bot account, joins that queue and plays random legal moves, preferring captures and checks.
+
+```bash
+npm test           # unit tests (vitest)
+npm run build      # typecheck + production bundle in dist/
+```
+
+## How it talks to the backend
+
+| Concern | How |
+|---|---|
+| Session | Access token in memory only, renewed through `POST /v1/session/refresh` a minute before expiry; a reload signs back in from the cookie |
+| Socket | One WebSocket per tab (`ujr.client.v1`); requests matched by `request_id`; reconnect with jittered backoff, then re-authenticate and re-subscribe |
+| Commands | Envelope (`command_id`, `issued_at`, `expires_at`) created once; on a lost reply the client asks `command.status` before anything else |
+| Game state | Snapshot from `game.subscribe`, then `game.updated`; only a higher `game_version` replaces the shown one; clocks count down locally from the snapshot's receive time |
+| Result | After `FINISHED` the outcome and termination come from `player.games` (Projections), which follows within a moment |
+
+## Not yet
+
+English UI, spectating, game history replay, tournaments and Fair Play reports in the UI, notifications inbox, premoves, sound, mobile layout polish, analysis (Browser Analysis).
