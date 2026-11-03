@@ -26,12 +26,45 @@ export function errorCode(r: Msg): string {
   return c && !c.endsWith('_UNSPECIFIED') ? c : ''
 }
 
+/**
+ * lost says a command's outcome is unknown: no reply at all, the socket went
+ * away, or the Gateway sent it but got no answer in time (UNKNOWN), or the
+ * service could not tell whether it committed (RECOVERY_REQUIRED).
+ */
+export function lost(r: Msg | null): boolean {
+  if (!r) return true
+  if (r.transport === 'UNKNOWN') return true
+  if (r.type === 'error' && r.code === 'DISCONNECTED') return true
+  return errorCode(r) === 'ERROR_CODE_RECOVERY_REQUIRED'
+}
+
+/**
+ * command sends a command whose service has no command.status (tournament,
+ * notification). The envelope is created once; when the outcome is lost the
+ * same bytes are sent again, so the service answers with its stored outcome
+ * (gateway README, Retries). Returns null when every attempt was lost.
+ */
+export async function command(gw: Gateway, m: Msg, attempts = 3): Promise<Msg | null> {
+  const msg = { ...m, ...commandEnvelope() }
+  for (let i = 0; i < attempts; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 500 * 2 ** i))
+    const r = await gw.request(msg).catch(() => null)
+    if (!lost(r)) return r
+  }
+  return null
+}
+
 export class Gateway {
   private ws?: WebSocket
   private waiters = new Map<string, (m: Msg) => void>()
   private listeners = new Map<string, Set<Listener>>()
   private readyWaiters: (() => void)[] = []
   private retry = 0
+  // The Gateway refuses a request beyond its in-flight bound (OVERLOADED);
+  // ready does not advertise it yet, so stay below its default of 8.
+  private maxInFlight = 6
+  private inFlight = 0
+  private slots: (() => void)[] = []
   private closed = false
   status: Status = 'connecting'
   playerId = ''
@@ -56,19 +89,31 @@ export class Gateway {
   }
 
   async request(m: Msg, timeoutMs = 15_000): Promise<Msg> {
-    if (this.status !== 'ready') await new Promise<void>((r) => this.readyWaiters.push(r))
-    const id = crypto.randomUUID()
-    return new Promise<Msg>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.waiters.delete(id)
-        reject(new Error('timeout'))
-      }, timeoutMs)
-      this.waiters.set(id, (r) => {
-        clearTimeout(timer)
-        resolve(r)
+    if (this.inFlight >= this.maxInFlight) await new Promise<void>((r) => this.slots.push(r))
+    this.inFlight++
+    try {
+      if (this.status !== 'ready') await new Promise<void>((r) => this.readyWaiters.push(r))
+      const id = crypto.randomUUID()
+      return await new Promise<Msg>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          this.waiters.delete(id)
+          reject(new Error('timeout'))
+        }, timeoutMs)
+        this.waiters.set(id, (r) => {
+          clearTimeout(timer)
+          resolve(r)
+        })
+        this.ws!.send(JSON.stringify({ ...m, request_id: id }))
       })
-      this.ws!.send(JSON.stringify({ ...m, request_id: id }))
-    })
+    } finally {
+      this.inFlight--
+      this.slots.shift()?.()
+    }
+  }
+
+  /** publish hands a message to local listeners as if the server pushed it. */
+  publish(m: Msg) {
+    this.emit(m.type, m)
   }
 
   private emit(type: string, m: Msg) {
@@ -102,6 +147,7 @@ export class Gateway {
       switch (m.type) {
         case 'connection.ready':
           this.playerId = String((m.payload as Record<string, unknown> | undefined)?.player_id ?? '')
+          this.maxInFlight = Number((m.payload as { limits?: { max_in_flight?: number } } | undefined)?.limits?.max_in_flight) || this.maxInFlight
           this.retry = 0
           this.setStatus('ready')
           this.readyWaiters.splice(0).forEach((r) => r())

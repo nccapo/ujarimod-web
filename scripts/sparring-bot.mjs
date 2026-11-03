@@ -1,11 +1,14 @@
 // A sparring partner for trying the web client alone (dev stack only).
 //
 //   node scripts/sparring-bot.mjs [--pool 1+0] [--casual] [--games 1]
+//   node scripts/sparring-bot.mjs --tournament <tournament_id>
 //
 // It registers its own account in Identity, signs in, joins the Friendly
 // queue for the pool through the Gateway, and plays random legal moves
 // (preferring captures and checks) until the game ends; then it queues
 // again until --games are played. Mates and resigns nothing: it plays on.
+// With --tournament it registers for that tournament instead and plays
+// every game Tournament assigns to it until the tournament is over.
 import { Chess } from 'chess.js'
 
 const arg = (name, dflt) => {
@@ -15,6 +18,7 @@ const arg = (name, dflt) => {
 const [minutes, inc] = arg('pool', '1+0').split('+').map(Number)
 const rated = !process.argv.includes('--casual')
 const games = Number(arg('games', '1'))
+const tournament = arg('tournament', '')
 const identityURL = arg('identity', 'http://127.0.0.1:8082')
 const gatewayURL = arg('gateway', 'ws://127.0.0.1:8080/ws')
 
@@ -34,7 +38,7 @@ async function api(path, body) {
 
 await api('/v1/accounts', { ...account, display_name: '🤖 Sparring' })
 const { access_token: token } = await api('/v1/session', { email: account.email, password: account.password })
-console.log(`signed in as ${account.handle}; pool ${minutes}+${inc} ${rated ? 'rated' : 'casual'}`)
+console.log(`signed in as ${account.handle}; ${tournament ? `tournament ${tournament}` : `pool ${minutes}+${inc} ${rated ? 'rated' : 'casual'}`}`)
 
 const ws = new WebSocket(gatewayURL, 'ujr.client.v1')
 const waiters = new Map()
@@ -61,6 +65,16 @@ await new Promise((resolve) => {
   ws.onopen = () => ws.send(JSON.stringify({ type: 'connection.authenticate', request_id: crypto.randomUUID(), token }))
   on('connection.ready', resolve)
 })
+// Access tokens live 10 minutes: sign in again when the Gateway asks, so a
+// bot waiting for a tournament round keeps its socket.
+on('connection.reauth-required', async () => {
+  const { access_token } = await api('/v1/session', { email: account.email, password: account.password })
+  ws.send(JSON.stringify({ type: 'connection.authenticate', request_id: crypto.randomUUID(), token: access_token }))
+})
+ws.onclose = () => {
+  console.log('socket closed')
+  process.exit(1)
+}
 
 let played = 0
 let game = null // { id, color, version, ply, fen, toMove, status, busy }
@@ -91,7 +105,8 @@ function apply(s) {
   if (s.status === 'GAME_STATUS_FINISHED' || s.status === 'GAME_STATUS_ABORTED') {
     console.log(`game ${game.id} over (${s.status})`)
     game = null
-    if (++played < games) void join()
+    if (tournament) void assignments()
+    else if (++played < games) void join()
     else setTimeout(() => process.exit(0), 500)
     return
   }
@@ -108,10 +123,41 @@ on('matchmaking.state', async (m) => {
   apply(r.payload)
 })
 
+// Tournament mode: the assignment hint (or a re-read) names the next game.
+async function play(list) {
+  const a = (list ?? []).find((x) => x.tournament_id === tournament && x.game_id)
+  if (!a || game?.id === a.game_id) return
+  game = { id: a.game_id, color: `COLOR_${a.color}`, version: '0', ply: 0, fen: '', toMove: '', status: '' }
+  console.log(`round ${a.round}: game ${a.game_id} as ${a.color}`)
+  const r = await request({ type: 'game.subscribe', game_id: a.game_id })
+  apply(r.payload)
+}
+async function assignments() {
+  const r = await request({ type: 'tournament.assignments' })
+  void play(r.payload?.assignments)
+}
+on('tournament.assignments', (m) => void play(m.payload?.assignments))
+setInterval(async () => {
+  if (!tournament) return
+  const r = await request({ type: 'tournament.get', tournament_id: tournament })
+  const st = r.payload?.tournament?.status
+  if (st === 'TOURNAMENT_STATUS_COMPLETED' || st === 'TOURNAMENT_STATUS_CANCELLED') {
+    console.log(`tournament over (${st})`)
+    process.exit(0)
+  }
+  if (!game) void assignments()
+}, 5000)
+
 async function join() {
   const r = await request({ type: 'matchmaking.join', ...envelope(), pool: { initial_ms: minutes * 60_000, increment_ms: inc * 1000, rated } })
   const code = r.payload?.code
   if (r.type === 'error' || (code && !code.endsWith('UNSPECIFIED'))) throw new Error(`join: ${r.code ?? code}`)
   console.log('queued, waiting for an opponent…')
 }
-await join()
+if (tournament) {
+  const r = await request({ type: 'tournament.register', ...envelope(), tournament_id: tournament })
+  const code = r.payload?.code
+  if (r.type === 'error' || (code && !code.endsWith('UNSPECIFIED'))) throw new Error(`register: ${r.code ?? code}`)
+  console.log('registered, waiting for a pairing…')
+  await assignments()
+} else await join()

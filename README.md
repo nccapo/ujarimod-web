@@ -1,6 +1,6 @@
 # ujarimod-web
 
-First version of the Ujarimod web client: sign-up and sign-in, email verification, the Friendly queue, playing a game on a board with clocks, draw offers and resignation, player profiles with recent games, and the leaderboard. Georgian UI. Design notes: Bible `web-client.md`.
+First version of the Ujarimod web client: sign-up and sign-in, email verification, the Friendly queue, playing a game on a board with clocks, draw offers and resignation, player profiles with recent games, the leaderboard, Swiss tournaments (list, detail, register/withdraw, pairings, standings, the player's current tournament game; an admin can create one) and the notifications inbox with the optional-email preference. Georgian UI. Design notes: Bible `web-client.md`.
 
 Stack: Vite 7, React 19, TypeScript, React Router 7, [react-chessboard](https://github.com/Clariity/react-chessboard) (MIT) for the board and [chess.js](https://github.com/jhlywa/chess.js) (BSD-2) to check a move locally before it is sent. The server stays the authority: every move goes to Game through the Gateway, and the board always shows the newest snapshot by `game_version`.
 
@@ -15,12 +15,16 @@ npm run dev        # http://localhost:5173
 
 The dev server proxies `/v1` to Identity and `/ws` to the Gateway, so the page, the API and the socket share one origin and the refresh cookie (path `/v1/session`, HttpOnly, SameSite=Strict) works. Run Identity with `UJR_IDENTITY_COOKIE_SECURE=false` on plain http. Other targets: `UJR_WEB_IDENTITY_URL`, `UJR_WEB_GATEWAY_URL`.
 
-**Playing alone:** `node scripts/sparring-bot.mjs --pool 3+2 [--casual] [--games 3]` registers a bot account, joins that queue and plays random legal moves, preferring captures and checks.
+**Playing alone:** `node scripts/sparring-bot.mjs --pool 3+2 [--casual] [--games 3]` registers a bot account, joins that queue and plays random legal moves, preferring captures and checks. `--tournament <id>` registers the bot for that tournament instead and plays every game it is assigned until the tournament ends.
+
+**Trying tournaments:** grant a test account the admin role (`identity role grant <email> admin <reason>`, see the Identity README); it then sees a create form under Tournaments. Tournament refuses a start sooner than `UJR_TOURNAMENT_MIN_LEAD_TIME` (20 minutes by default) and closes registration 15 minutes before it.
 
 ```bash
 npm test           # unit tests (vitest)
 npm run build      # typecheck + production bundle in dist/
 ```
+
+CI (`.github/workflows/ci.yml`) runs `npm ci`, the typecheck, the tests and the build on every push and pull request to `main`.
 
 ## How it talks to the backend
 
@@ -28,10 +32,13 @@ npm run build      # typecheck + production bundle in dist/
 |---|---|
 | Session | Access token in memory only, renewed through `POST /v1/session/refresh` a minute before expiry; a reload signs back in from the cookie |
 | Socket | One WebSocket per tab (`ujr.client.v1`); requests matched by `request_id`; reconnect with jittered backoff, then re-authenticate and re-subscribe |
-| Commands | Envelope (`command_id`, `issued_at`, `expires_at`) created once; on a lost reply the client asks `command.status` before anything else |
+| Commands | Envelope (`command_id`, `issued_at`, `expires_at`) created once; on a lost game reply the client asks `command.status` before anything else. Tournament and notification commands have no `command.status`: a lost reply (`UNKNOWN`, socket gone, `RECOVERY_REQUIRED`) resends the same envelope unchanged and the service answers with its stored outcome |
+| Requests | At most 6 in flight per socket, the rest wait in the client: the Gateway refuses more than its bound (8) with `OVERLOADED` |
 | Game state | Snapshot from `game.subscribe`, then `game.updated`; only a higher `game_version` replaces the shown one; clocks count down locally from the snapshot's receive time |
 | Result | After `FINISHED` the outcome and termination come from `player.games` (Projections), which follows within a moment |
+| Tournaments | `tournament.list` per tab (open, upcoming, running, finished), `tournament.get`, `pairings`, `standings` (half points shown as ½); the page re-reads every 10 s while the tournament can change, because other boards' results are not pushed. `tournament.assignments` (re-read on its push hint) drives the "your game is waiting" banner and tells the board page its colour |
+| Inbox | Unread badge from `notification.inbox` and the `notification.changed` hint; a hint never brings back an older count (highest `inbox_sequence` and `read_version` win). Mark read by item or up to the inbox sequence |
 
 ## Not yet
 
-English UI, spectating, game history replay, tournaments and Fair Play reports in the UI, notifications inbox, premoves, sound, mobile layout polish, analysis (Browser Analysis).
+English UI, spectating, game history replay, Fair Play reports in the UI, tournament cancel for admins, premoves, sound, mobile layout polish, analysis (Browser Analysis).

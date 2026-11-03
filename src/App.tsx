@@ -3,7 +3,9 @@ import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import { Login, Register, VerifyEmail } from './pages/Auth'
 import { Game } from './pages/Game'
 import { Lobby } from './pages/Lobby'
+import { Inbox, InboxBadge } from './pages/Inbox'
 import { Leaderboard, Player } from './pages/Player'
+import { TournamentGameBanner, TournamentPage, Tournaments } from './pages/Tournaments'
 import { useSession } from './lib/session'
 
 function Private({ children }: { children: ReactNode }) {
@@ -15,7 +17,7 @@ function Private({ children }: { children: ReactNode }) {
 }
 
 export function App() {
-  const { me, status, logout } = useSession()
+  const { me, status, logout, gateway } = useSession()
   return (
     <>
       <header>
@@ -23,7 +25,9 @@ export function App() {
         {me && (
           <nav>
             <NavLink to="/play">თამაში</NavLink>
+            <NavLink to="/tournaments">ტურნირები</NavLink>
             <NavLink to="/leaderboard">რეიტინგი</NavLink>
+            {gateway && <InboxBadge />}
             <NavLink to={`/player/${me.handle}`}>{me.handle}</NavLink>
             <span className={`dot ${status}`} title={status === 'ready' ? 'დაკავშირებულია' : 'კავშირი აღდგება…'} />
             <button className="link" onClick={() => void logout()}>გასვლა</button>
@@ -31,6 +35,7 @@ export function App() {
         )}
       </header>
       {me && status === 'offline' && <div className="banner">კავშირი გაწყდა — ვცდილობთ აღდგენას…</div>}
+      {me && gateway && <TournamentGameBanner />}
       <main>
         <Routes>
           <Route path="/" element={<Navigate to={me ? '/play' : '/login'} replace />} />
@@ -41,6 +46,9 @@ export function App() {
           <Route path="/game/:id" element={<Private><Game /></Private>} />
           <Route path="/player/:handle" element={<Private><Player /></Private>} />
           <Route path="/leaderboard" element={<Private><Leaderboard /></Private>} />
+          <Route path="/tournaments" element={<Private><Tournaments /></Private>} />
+          <Route path="/tournament/:id" element={<Private><TournamentPage /></Private>} />
+          <Route path="/inbox" element={<Private><Inbox /></Private>} />
           <Route path="*" element={<p className="muted">გვერდი ვერ მოიძებნა.</p>} />
         </Routes>
       </main>

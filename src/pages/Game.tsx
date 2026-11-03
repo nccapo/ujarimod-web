@@ -5,8 +5,9 @@ import { Link, useParams } from 'react-router-dom'
 import { commandEnvelope, errorCode, type Msg } from '../lib/gateway'
 import { formatClock, newer, type Color, type Snapshot } from '../lib/chess'
 import { useGateway, useSession } from '../lib/session'
+import { seat as tournamentSeat, type Assignment } from '../lib/tournament'
 
-type Seat = { color: Color | ''; opponent: string }
+type Seat = { color: Color | ''; opponent: string; tournament?: string }
 type Summary = { outcome: string; termination: string }
 
 const terminations: Record<string, string> = {
@@ -83,13 +84,18 @@ export function Game() {
     }
   }, [gw, id, take])
 
-  // A board opened without the lobby (reload, link) learns its seat here.
+  // A board opened without the lobby (reload, link) learns its seat here:
+  // from the Friendly match, or from the player's tournament assignments.
   useEffect(() => {
     if (seat.color) return
     void gw.request({ type: 'matchmaking.state' }).then((r) => {
       const m = (r.payload as { match?: { game_id?: string; color: Color; opponent_player_id: string } }).match
       if (m?.game_id === id) setSeat({ color: m.color, opponent: m.opponent_player_id })
     })
+    void gw.request({ type: 'tournament.assignments' }).then((r) => {
+      const a = (r.payload as { assignments?: Assignment[] } | undefined)?.assignments?.find((x) => x.game_id === id)
+      if (a) setSeat({ ...tournamentSeat(a), tournament: a.tournament_id })
+    }).catch(() => undefined)
   }, [gw, id, seat.color])
 
   useEffect(() => {
@@ -202,7 +208,11 @@ export function Game() {
           <>
             <h2>{summary ? (outcomes[summary.outcome] ?? 'პარტია დასრულდა') : 'პარტია დასრულდა'}</h2>
             {summary && <p>{terminations[summary.termination] ?? ''}</p>}
-            <Link className="button" to="/play">ახალი პარტია</Link>
+            {seat.tournament ? (
+              <Link className="button" to={`/tournament/${seat.tournament}`}>ტურნირში დაბრუნება</Link>
+            ) : (
+              <Link className="button" to="/play">ახალი პარტია</Link>
+            )}
           </>
         ) : snap.status === 'GAME_STATUS_ACTIVE' ? (
           <>
