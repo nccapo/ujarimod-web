@@ -5,19 +5,12 @@ import { Link, useParams } from 'react-router-dom'
 import { commandEnvelope, errorCode, type Msg } from '../lib/gateway'
 import { formatClock, newer, type Color, type Snapshot } from '../lib/chess'
 import { useGateway, useSession } from '../lib/session'
+import { terminations } from '../lib/labels'
 import { seat as tournamentSeat, type Assignment } from '../lib/tournament'
 
 type Seat = { color: Color | ''; opponent: string; tournament?: string }
 type Summary = { outcome: string; termination: string }
 
-const terminations: Record<string, string> = {
-  TERMINATION_CHECKMATE: 'მატი',
-  TERMINATION_RESIGNATION: 'დანებება',
-  TERMINATION_TIMEOUT: 'დრო ამოიწურა',
-  TERMINATION_STALEMATE: 'პატი',
-  TERMINATION_DRAW_AGREEMENT: 'ფრე შეთანხმებით',
-  TERMINATION_NO_FIRST_MOVE: 'პირველი სვლა არ გაკეთდა',
-}
 const outcomes: Record<string, string> = { WIN: 'მოიგე! 🎉', DRAW: 'ფრე', LOSS: 'წააგე' }
 const failures: Record<string, string> = {
   ERROR_CODE_ILLEGAL_MOVE: 'წესების საწინააღმდეგო სვლა.',
@@ -26,6 +19,7 @@ const failures: Record<string, string> = {
   ERROR_CODE_GAME_FINISHED: 'პარტია დასრულებულია.',
   ERROR_CODE_GAME_NOT_ACTIVE: 'პარტია ჯერ არ დაწყებულა.',
   ERROR_CODE_FORBIDDEN: 'ამ პარტიაში სვლა არ შეგიძლია.',
+  ERROR_CODE_DRAW_OFFER_LIMIT: 'ფრე ერთ პარტიაში მაქსიმუმ ორჯერ შეიძლება შესთავაზო.',
 }
 
 function seatOf(gameId: string): Seat {
@@ -206,8 +200,13 @@ export function Game() {
       <aside className="card side">
         {finished ? (
           <>
-            <h2>{summary ? (outcomes[summary.outcome] ?? 'პარტია დასრულდა') : 'პარტია დასრულდა'}</h2>
+            {snap.status === 'GAME_STATUS_ABORTED' ? (
+              <h2>პარტია გაუქმდა</h2>
+            ) : (
+              <h2>{summary ? (outcomes[summary.outcome] ?? 'პარტია დასრულდა') : 'პარტია დასრულდა'}</h2>
+            )}
             {summary && <p>{terminations[summary.termination] ?? ''}</p>}
+            {snap.status === 'GAME_STATUS_FINISHED' && <Link to={`/game/${id}/moves`}>სვლები და PGN</Link>}
             {seat.tournament ? (
               <Link className="button" to={`/tournament/${seat.tournament}`}>ტურნირში დაბრუნება</Link>
             ) : (

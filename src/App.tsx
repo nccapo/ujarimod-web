@@ -2,6 +2,10 @@ import type { ReactNode } from 'react'
 import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import { GoogleDone, Login, LoginLink, Signup, TOTP, VerifyEmail } from './pages/Auth'
 import { Game } from './pages/Game'
+import { GameRecord } from './pages/GameRecord'
+import { Footer, Privacy, Rules, Terms } from './pages/Legal'
+import { Ranking } from './pages/Ranking'
+import { HeaderSearch, PlayerSearch } from './pages/Search'
 import { Lobby } from './pages/Lobby'
 import { Inbox, InboxBadge } from './pages/Inbox'
 import { Leaderboard, Player } from './pages/Player'
@@ -22,15 +26,23 @@ export function App() {
     <>
       <header>
         <Link to="/" className="brand">♞ Ujarimod</Link>
-        {me && (
+        {me ? (
           <nav>
             <NavLink to="/play">თამაში</NavLink>
             <NavLink to="/tournaments">ტურნირები</NavLink>
+            <NavLink to="/ranking">Ranking</NavLink>
             <NavLink to="/leaderboard">რეიტინგი</NavLink>
+            <HeaderSearch />
             {gateway && <InboxBadge />}
             <NavLink to={`/player/${me.handle}`}>{me.handle}</NavLink>
             <span className={`dot ${status}`} title={status === 'ready' ? 'დაკავშირებულია' : 'კავშირი აღდგება…'} />
             <button className="link" onClick={() => void logout()}>გასვლა</button>
+          </nav>
+        ) : (
+          <nav>
+            <NavLink to="/ranking">Ranking</NavLink>
+            <HeaderSearch />
+            <NavLink to="/login">შესვლა</NavLink>
           </nav>
         )}
       </header>
@@ -48,7 +60,13 @@ export function App() {
           <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/play" element={<Private><Lobby /></Private>} />
           <Route path="/game/:id" element={<Private><Game /></Private>} />
-          <Route path="/player/:handle" element={<Private><Player /></Private>} />
+          <Route path="/game/:id/moves" element={<Private><GameRecord /></Private>} />
+          <Route path="/player/:handle" element={<Player />} />
+          <Route path="/players" element={<PlayerSearch />} />
+          <Route path="/ranking" element={<Ranking />} />
+          <Route path="/rules" element={<Rules />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
           <Route path="/leaderboard" element={<Private><Leaderboard /></Private>} />
           <Route path="/tournaments" element={<Private><Tournaments /></Private>} />
           <Route path="/tournament/:id" element={<Private><TournamentPage /></Private>} />
@@ -56,6 +74,7 @@ export function App() {
           <Route path="*" element={<p className="muted">გვერდი ვერ მოიძებნა.</p>} />
         </Routes>
       </main>
+      <Footer />
     </>
   )
 }

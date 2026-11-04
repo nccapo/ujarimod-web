@@ -17,6 +17,9 @@ export type Tournament = {
   current_round?: number
   accepted_entries?: number
   status_reason?: string
+  category?: string
+  series_id?: string
+  completed_at?: string
 }
 export type Entry = { player_id: string; status: string; pairing_number?: number; version?: string }
 export type Round = { number: number; status: string; starts_at?: string; closed_at?: string }
