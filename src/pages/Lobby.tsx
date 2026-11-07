@@ -10,6 +10,7 @@ type SearchState = { ticket?: Ticket; match?: Match }
 
 const failures: Record<string, string> = {
   ERROR_CODE_PARTICIPATION_CONFLICT: 'უკვე ეძებ მეტოქეს ან თამაშობ სხვა პარტიას.',
+  ERROR_CODE_IN_TOURNAMENT: 'ტურნირში მონაწილეობ (ან მალე იწყება) — მეგობრული პარტია ახლა შეუძლებელია.',
   ERROR_CODE_FORBIDDEN: 'ამ რიგში თამაში ახლა არ შეგიძლია.',
   ERROR_CODE_OVERLOADED: 'სერვერი გადატვირთულია, სცადე მოგვიანებით.',
 }

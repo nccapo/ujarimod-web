@@ -16,6 +16,8 @@ type Session = {
   resume: () => Promise<void>
   logout: () => Promise<void>
   reloadMe: () => Promise<void>
+  /** token is a valid access token for Identity calls (kept in memory only). */
+  token: (force?: boolean) => Promise<string>
 }
 
 const Ctx = createContext<Session | null>(null)
@@ -98,6 +100,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       gateway,
       status,
       reloadMe,
+      token,
       signIn: async (t) => {
         keep(t)
         setMe(await identity.me(t.access_token))
@@ -113,7 +116,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setMe(null)
       },
     }),
-    [me, loading, gateway, status, reloadMe],
+    [me, loading, gateway, status, reloadMe, token],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

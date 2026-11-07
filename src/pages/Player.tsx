@@ -7,6 +7,9 @@ import { notFound, type Card, type GameRow } from '../lib/reads'
 import { useGateway, useSession } from '../lib/session'
 import { useReader } from '../lib/useReader'
 import { RankingBreakdown } from './Ranking'
+import { command, errorCode } from '../lib/gateway'
+import { blockFailure, blockMsg, blocksQuery, isBlocked, unblockMsg, type BlockedPlayer } from '../lib/blocks'
+import { verification } from '../lib/verification'
 
 export const poolNames: Record<string, string> = { RATING_POOL_BULLET: 'Bullet', RATING_POOL_BLITZ: 'Blitz', RATING_POOL_RAPID: 'Rapid' }
 const outcomeMark: Record<string, string> = { WIN: 'მოგება', DRAW: 'ფრე', LOSS: 'წაგება' }
@@ -27,11 +30,14 @@ export function Player() {
   const [games, setGames] = useState<GameRow[]>([])
   const [cursor, setCursor] = useState('')
   const [error, setError] = useState('')
+  const [title, setTitle] = useState('')
 
   useEffect(() => {
     if (!reader) return
     let live = true
     setCard(null)
+    setTitle('')
+    setError('')
     setGames([])
     setCursor('')
     setError('')
@@ -41,6 +47,7 @@ export function Player() {
         if (!live) return
         setCard(p.card)
         setFreshness(p.freshness)
+        if (p.card.player.player_id) void verification.profileTitle(p.card.player.player_id).then((x) => live && setTitle(x))
         const g = await reader.games(p.card)
         if (!live) return
         setGames(g.games)
@@ -70,9 +77,10 @@ export function Player() {
   const rank = card.ranking
   return (
     <div className="profile">
-      <h1>{card.player.display_name || card.player.handle}</h1>
+      <h1>{title && <span className="title-badge" title="დადასტურებული FIDE ტიტული">{title}</span>} {card.player.display_name || card.player.handle}</h1>
       {card.player.display_name && <p className="muted">@{card.player.handle}</p>}
       <FreshnessNote freshness={freshness} sources={['identity_through', 'game_through', 'rating_through']} />
+      {gateway && card.player.player_id && <BlockButton playerId={card.player.player_id} handle={card.player.handle} />}
       <div className="stats">
         {['RATING_POOL_BULLET', 'RATING_POOL_BLITZ', 'RATING_POOL_RAPID'].map((pool) => {
           const r = card.ratings?.find((x) => x.pool === pool)
@@ -127,6 +135,42 @@ export function Player() {
       ) : (
         <p className="muted">ქულების დეტალები და პარტიების სვლები ჩანს <Link to="/login">შესვლის</Link> შემდეგ.</p>
       )}
+    </div>
+  )
+}
+
+function BlockButton({ playerId, handle }: { playerId: string; handle: string }) {
+  const gw = useGateway()
+  const { me } = useSession()
+  const [list, setList] = useState<BlockedPlayer[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const own = me?.account_id === playerId
+
+  useEffect(() => {
+    if (own) return
+    void gw.request(blocksQuery).then((r) => {
+      if (!errorCode(r)) setList((r.payload as { blocks?: BlockedPlayer[] }).blocks ?? [])
+    }).catch(() => undefined)
+  }, [gw, own, playerId])
+
+  if (own) return <p className="small"><Link to="/verification">ვერიფიკაცია</Link> · <Link to="/blocks">დაბლოკილი მოთამაშეები</Link></p>
+  if (list === null) return null
+  const blocked = isBlocked(list, playerId)
+  const toggle = async () => {
+    if (!blocked && !confirm(`დავბლოკოთ @${handle}? ერთმანეთს ვეღარ ნახავთ და მეგობრულ პარტიაში არ დაგაწყვილებენ. მას ამის შესახებ არ ეცნობება.`)) return
+    setBusy(true)
+    setError('')
+    const r = await command(gw, blocked ? unblockMsg(playerId) : blockMsg(playerId, handle))
+    setBusy(false)
+    const c = r ? errorCode(r) : 'DISCONNECTED'
+    if (c) return setError(blockFailure(c))
+    setList(blocked ? list.filter((b) => b.player_id !== playerId) : [...list, { player_id: playerId, handle }])
+  }
+  return (
+    <div className="row">
+      <button className={blocked ? 'secondary' : 'danger'} disabled={busy} onClick={() => void toggle()}>{blocked ? 'განბლოკვა' : 'დაბლოკვა'}</button>
+      {error && <span className="error">{error}</span>}
     </div>
   )
 }

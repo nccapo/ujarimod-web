@@ -20,6 +20,11 @@ export type Tournament = {
   category?: string
   series_id?: string
   completed_at?: string
+  /** Set for a Challenger: the Organizer's account id. */
+  organizer_id?: string
+  /** Seats; 0 or absent means no cap. */
+  max_entries?: number
+  min_entries?: number
 }
 export type Entry = { player_id: string; status: string; pairing_number?: number; version?: string }
 export type Round = { number: number; status: string; starts_at?: string; closed_at?: string }

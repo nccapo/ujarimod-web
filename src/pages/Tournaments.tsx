@@ -31,6 +31,9 @@ const failures: Record<string, string> = {
   ERROR_CODE_INVALID_STATE: 'ტურნირის ახლანდელ მდგომარეობაში ეს ვერ მოხერხდება.',
   ERROR_CODE_PLAYER_RESTRICTED: 'Fair Play-ის გადაწყვეტილებით ტურნირებში მონაწილეობა შეზღუდული გაქვს.',
   ERROR_CODE_FORBIDDEN: 'ამის უფლება არ გაქვს.',
+  ERROR_CODE_FULL: 'ყველა ადგილი დაკავებულია.',
+  // Neutral on purpose: a player blocked by the Organizer is not told (Q31).
+  ERROR_CODE_ENTRY_REFUSED: 'ამ ტურნირზე რეგისტრაცია შეუძლებელია.',
   FORBIDDEN: 'ამის უფლება არ გაქვს.',
   ERROR_CODE_INVALID_ARGUMENT: 'მონაცემები არასწორია (დრო, ტურები, კონტროლი, კატეგორია ან სერია).',
   ERROR_CODE_NOT_FOUND: 'ტურნირი ვერ მოიძებნა.',
@@ -286,6 +289,7 @@ export function TournamentPage() {
   }, [gw, load, status])
 
   const ids = [
+    detail?.tournament?.organizer_id ?? '',
     ...(detail?.entries ?? []).map((e) => e.player_id),
     ...(standings?.rows ?? []).map((s) => s.player_id),
     ...(pairings?.pairings ?? []).flatMap((p) => [p.white_player_id, p.black_player_id ?? '']),
@@ -331,7 +335,7 @@ export function TournamentPage() {
         <div className="stat"><span className="label">კონტროლი</span><span className="value">{control(t)}</span></div>
         <div className="stat"><span className="label">ტური</span><span className="value">{t.current_round ? `${t.current_round}/${t.rounds}` : t.rounds}</span><span className="muted small">შვეიცარიული სისტემა</span></div>
         <div className="stat"><span className="label">დაწყება</span><span className="value small-value">{when(t.starts_at)}</span><span className="muted small">რეგისტრაცია {when(t.registration_closes_at)}-მდე</span></div>
-        <div className="stat"><span className="label">მონაწილე</span><span className="value">{t.accepted_entries ?? 0}</span></div>
+        <div className="stat"><span className="label">მონაწილე</span><span className="value">{t.accepted_entries ?? 0}{t.max_entries ? `/${t.max_entries}` : ''}</span>{t.organizer_id && <span className="muted small">Challenger · ორგანიზატორი {who(t.organizer_id)}{t.min_entries ? ` · მინ. ${t.min_entries}` : ''}</span>}</div>
       </div>
 
       {mine.filter((a) => a.color === 'BYE').map((a) => (

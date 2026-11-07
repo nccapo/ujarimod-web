@@ -11,6 +11,10 @@ import { Inbox, InboxBadge } from './pages/Inbox'
 import { Leaderboard, Player } from './pages/Player'
 import { TournamentGameBanner, TournamentPage, Tournaments } from './pages/Tournaments'
 import { useSession } from './lib/session'
+import { Verification } from './pages/Verification'
+import { AdminVerifications } from './pages/AdminVerifications'
+import { Organizer } from './pages/Organizer'
+import { Blocks } from './pages/Blocks'
 
 function Private({ children }: { children: ReactNode }) {
   const { me, loading, gateway } = useSession()
@@ -33,6 +37,9 @@ export function App() {
             <NavLink to="/ranking">Ranking</NavLink>
             <NavLink to="/leaderboard">რეიტინგი</NavLink>
             <HeaderSearch />
+            <NavLink to="/verification">ვერიფიკაცია</NavLink>
+            {me.roles?.includes('organizer') && <NavLink to="/organizer">ორგანიზატორი</NavLink>}
+            {me.roles?.includes('admin') && <NavLink to="/admin/verifications">ვერიფიკაციები</NavLink>}
             {gateway && <InboxBadge />}
             <NavLink to={`/player/${me.handle}`}>{me.handle}</NavLink>
             <span className={`dot ${status}`} title={status === 'ready' ? 'დაკავშირებულია' : 'კავშირი აღდგება…'} />
@@ -71,6 +78,10 @@ export function App() {
           <Route path="/tournaments" element={<Private><Tournaments /></Private>} />
           <Route path="/tournament/:id" element={<Private><TournamentPage /></Private>} />
           <Route path="/inbox" element={<Private><Inbox /></Private>} />
+          <Route path="/verification" element={<Private><Verification /></Private>} />
+          <Route path="/admin/verifications" element={<Private><AdminVerifications /></Private>} />
+          <Route path="/organizer" element={<Private><Organizer /></Private>} />
+          <Route path="/blocks" element={<Private><Blocks /></Private>} />
           <Route path="*" element={<p className="muted">გვერდი ვერ მოიძებნა.</p>} />
         </Routes>
       </main>
