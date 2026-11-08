@@ -177,3 +177,12 @@ footer a { color: var(--muted); }
 .narrow-form { display: flex; flex-direction: column; gap: 12px; max-width: 560px; }
 .review { margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
 section.card { margin-bottom: 16px; }
+/* Fair Play, incidents (release 2) */
+.paused-banner { background: #fff4d6; color: #6b4a00; border: 1px solid #e8c766; }
+.game > .paused-banner { grid-column: 1 / -1; }
+.report-form { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.report-form textarea, .admin textarea { width: 100%; font: inherit; }
+.report-player { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.admin .card, .tournament-admin { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.admin .pre { white-space: pre-wrap; }
+.incident .row { flex-wrap: wrap; }

@@ -22,6 +22,7 @@ import {
   type Standings,
   type Tournament,
 } from '../lib/tournament'
+import { holdText } from '../lib/incident'
 
 type Detail = { tournament?: Tournament; rounds?: Round[]; entries?: Entry[]; my_entry?: Entry }
 
@@ -40,6 +41,7 @@ const failures: Record<string, string> = {
   ERROR_CODE_DEPENDENCY_UNAVAILABLE: 'ტურნირები დროებით მიუწვდომელია, სცადე მოგვიანებით.',
   DEPENDENCY_UNAVAILABLE: 'ტურნირები დროებით მიუწვდომელია, სცადე მოგვიანებით.',
   ERROR_CODE_OVERLOADED: 'სერვერი გადატვირთულია, სცადე მოგვიანებით.',
+  ERROR_CODE_VERSION_CONFLICT: 'ტურნირი ამასობაში შეიცვალა — ნაჩვენებია ახალი მდგომარეობა, სცადე თავიდან.',
   OVERLOADED: 'სერვერი გადატვირთულია, სცადე მოგვიანებით.',
 }
 const failure = (c: string) => failures[c] ?? `შეცდომა: ${c}`
@@ -76,11 +78,21 @@ export function TournamentGameBanner() {
   const gw = useGateway()
   const { pathname } = useLocation()
   const games = playable(useAssignments(gw)).filter((a) => pathname !== `/game/${a.game_id}`)
+  const tid = games[0]?.tournament_id ?? ''
+  const [held, setHeld] = useState('')
+  // A held tournament's games are paused: say so instead of "waiting".
+  useEffect(() => {
+    setHeld('')
+    if (!tid) return
+    void gw.request({ type: 'tournament.get', tournament_id: tid }).then((r) => {
+      setHeld(holdText((r.payload as Detail | undefined)?.tournament))
+    }).catch(() => undefined)
+  }, [gw, tid])
   if (games.length === 0) return null
   const a = games[0]
   return (
     <div className="banner tournament-banner">
-      ტურნირის პარტია (ტური {a.round}) გელოდება —{' '}
+      {held ? `${held} ` : `ტურნირის პარტია (ტური ${a.round}) გელოდება — `}
       <Link to={`/game/${a.game_id}`} onClick={() => remember(a)}>დაფაზე გადასვლა</Link>
     </div>
   )
@@ -247,6 +259,7 @@ function CreateTournament() {
 export function TournamentPage() {
   const { id = '' } = useParams()
   const gw = useGateway()
+  const { me } = useSession()
   const [detail, setDetail] = useState<Detail | null>(null)
   const [standings, setStandings] = useState<Standings | null>(null)
   const [round, setRound] = useState(0) // 0: the current round
@@ -337,6 +350,9 @@ export function TournamentPage() {
         <div className="stat"><span className="label">დაწყება</span><span className="value small-value">{when(t.starts_at)}</span><span className="muted small">რეგისტრაცია {when(t.registration_closes_at)}-მდე</span></div>
         <div className="stat"><span className="label">მონაწილე</span><span className="value">{t.accepted_entries ?? 0}{t.max_entries ? `/${t.max_entries}` : ''}</span>{t.organizer_id && <span className="muted small">Challenger · ორგანიზატორი {who(t.organizer_id)}{t.min_entries ? ` · მინ. ${t.min_entries}` : ''}</span>}</div>
       </div>
+
+      {holdText(t) && <div className="banner paused-banner" role="status">{holdText(t)} მიმდინარე პარტიები შეჩერებულია და გაგრძელდება იმავე პოზიციით და დროით.</div>}
+      {me?.roles?.includes('admin') && <TournamentAdmin t={t} reload={load} />}
 
       {mine.filter((a) => a.color === 'BYE').map((a) => (
         <p key={a.pairing_id} className="notice">ტური {a.round}: ამ ტურში თავისუფალი ხარ (1 ქულა).</p>
@@ -429,5 +445,53 @@ export function TournamentPage() {
         </ol>
       )}
     </div>
+  )
+}
+
+/** TournamentAdmin holds, resumes or cancels a tournament (admins). */
+function TournamentAdmin({ t, reload }: { t: Tournament; reload: () => Promise<void> }) {
+  const gw = useGateway()
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+  const running = t.status === 'TOURNAMENT_STATUS_RUNNING'
+  const held = t.status === 'TOURNAMENT_STATUS_ON_HOLD'
+  const cancellable = held || t.status === 'TOURNAMENT_STATUS_REGISTRATION_OPEN' || t.status === 'TOURNAMENT_STATUS_REGISTRATION_CLOSED'
+  if (!running && !held && !cancellable) return null
+
+  const act = async (type: 'tournament.hold' | 'tournament.resume' | 'tournament.cancel') => {
+    const needsReason = type !== 'tournament.resume'
+    if (needsReason && !reason.trim()) return setNote('მიზეზი სავალდებულოა.')
+    const ask = {
+      'tournament.hold': 'ტურნირი შეჩერდება და მისი მიმდინარე პარტიების საათები გაჩერდება. გავაგრძელო?',
+      'tournament.resume': 'ტურნირი გაგრძელდება; შეჩერებული პარტიები იმავე დროით განახლდება. გავაგრძელო?',
+      'tournament.cancel': held
+        ? 'ტურნირი გაუქმდება: შეჩერებული პარტიები გაუქმდება შედეგის გარეშე და საბოლოო ცხრილი არ გამოქვეყნდება. გავაგრძელო?'
+        : 'ტურნირი გაუქმდება. გავაგრძელო?',
+    }[type]
+    if (!confirm(ask)) return
+    setBusy(true)
+    setNote('')
+    const r = await command(gw, { type, tournament_id: t.tournament_id, expected_version: t.version, ...(needsReason ? { reason: reason.trim() } : {}) })
+    setBusy(false)
+    if (!r) setNote('კავშირი შეწყდა — ვამოწმებთ ტურნირის მდგომარეობას.')
+    else if (errorCode(r)) setNote(failure(errorCode(r)))
+    else setNote('შესრულდა.')
+    void reload()
+  }
+
+  return (
+    <section className="card tournament-admin">
+      <h2>ადმინისტრირება</h2>
+      {(running || cancellable) && (
+        <label>მიზეზი<input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="მაგ. სერვერის ხარვეზი" /></label>
+      )}
+      <div className="row">
+        {running && <button className="danger" disabled={busy} onClick={() => void act('tournament.hold')}>შეჩერება</button>}
+        {held && <button disabled={busy} onClick={() => void act('tournament.resume')}>გაგრძელება</button>}
+        {cancellable && <button className="danger" disabled={busy} onClick={() => void act('tournament.cancel')}>გაუქმება</button>}
+      </div>
+      {note && <p className="muted">{note}</p>}
+    </section>
   )
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { NavLink } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { command, errorCode, type Msg } from '../lib/gateway'
-import { badge, fresher, text, type InboxItem, type InboxState } from '../lib/notifications'
+import { badge, fresher, link, text, type InboxItem, type InboxState } from '../lib/notifications'
 import { useGateway } from '../lib/session'
 
 type Page = InboxState & { items?: InboxItem[] }
@@ -115,7 +115,8 @@ export function Inbox() {
             {items.map((it) => (
               <li key={it.item_id} className={it.read ? 'read' : 'unread'}>
                 <div>
-                  <p>{text(it)}</p>
+                  {it.title && it.body && <p><b>{it.title}</b></p>}
+                  <p>{link(it) ? <Link to={link(it)}>{text(it)}</Link> : text(it)}</p>
                   <span className="muted small">{it.created_at ? new Date(it.created_at).toLocaleString('ka-GE') : ''}</span>
                 </div>
                 {!it.read && <button className="link" onClick={() => void markRead({ item_ids: [it.item_id] })}>წაკითხულია</button>}

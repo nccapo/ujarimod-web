@@ -10,6 +10,7 @@ import { RankingBreakdown } from './Ranking'
 import { command, errorCode } from '../lib/gateway'
 import { blockFailure, blockMsg, blocksQuery, isBlocked, unblockMsg, type BlockedPlayer } from '../lib/blocks'
 import { verification } from '../lib/verification'
+import { ReportPlayer } from './FairPlay'
 
 export const poolNames: Record<string, string> = { RATING_POOL_BULLET: 'Bullet', RATING_POOL_BLITZ: 'Blitz', RATING_POOL_RAPID: 'Rapid' }
 const outcomeMark: Record<string, string> = { WIN: 'მოგება', DRAW: 'ფრე', LOSS: 'წაგება' }
@@ -81,6 +82,11 @@ export function Player() {
       {card.player.display_name && <p className="muted">@{card.player.handle}</p>}
       <FreshnessNote freshness={freshness} sources={['identity_through', 'game_through', 'rating_through']} />
       {gateway && card.player.player_id && <BlockButton playerId={card.player.player_id} handle={card.player.handle} />}
+      {gateway && card.player.player_id && (me?.account_id === card.player.player_id ? (
+        <p className="small"><Link to="/fairplay/reports">ჩემი საჩივრები</Link></p>
+      ) : (
+        <ReportPlayer playerId={card.player.player_id} />
+      ))}
       <div className="stats">
         {['RATING_POOL_BULLET', 'RATING_POOL_BLITZ', 'RATING_POOL_RAPID'].map((pool) => {
           const r = card.ratings?.find((x) => x.pool === pool)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { badge, fresher, text } from './notifications'
+import { badge, fresher, link, text } from './notifications'
 
 describe('fresher', () => {
   const a = { inbox_sequence: '5', read_version: '3', unread_count: '2' }
@@ -32,5 +32,21 @@ describe('text', () => {
   it('has a fallback for topics this client does not know', () => {
     expect(text({ topic: 'TOPIC_EMAIL_VERIFIED' })).toContain('ელფოსტა')
     expect(text({ topic: 'TOPIC_SOMETHING_NEW' })).toBe('ახალი შეტყობინება')
+  })
+})
+
+describe('release 2 inbox items', () => {
+  it('prefers the server-rendered body, then the title, then the topic text', () => {
+    expect(text({ topic: 'TOPIC_TOURNAMENT_RESULT', body: 'შენ დაიკავე მე-3 ადგილი' })).toBe('შენ დაიკავე მე-3 ადგილი')
+    expect(text({ topic: 'TOPIC_TOURNAMENT_RESULT', title: 'ტურნირი დასრულდა' })).toBe('ტურნირი დასრულდა')
+    expect(text({ topic: 'TOPIC_FAIRPLAY_REPORT_REVIEWED' })).toContain('განხილულია')
+    expect(text({ topic: 'TOPIC_SOMETHING_NEW' })).toBe('ახალი შეტყობინება')
+  })
+  it('follows only paths of this site', () => {
+    expect(link({ link: '/tournament/abc' })).toBe('/tournament/abc')
+    expect(link({ link: 'https://evil.example' })).toBe('')
+    expect(link({ link: '//evil.example/x' })).toBe('')
+    expect(link({ link: '/\\evil' })).toBe('')
+    expect(link({})).toBe('')
   })
 })

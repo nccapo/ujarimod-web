@@ -8,6 +8,9 @@ import { Ranking } from './pages/Ranking'
 import { HeaderSearch, PlayerSearch } from './pages/Search'
 import { Lobby } from './pages/Lobby'
 import { Inbox, InboxBadge } from './pages/Inbox'
+import { AdminCase, AdminFairPlay, AdminOnly } from './pages/Admin'
+import { MyReports } from './pages/FairPlay'
+import { isAdmin } from './lib/fairplay'
 import { Leaderboard, Player } from './pages/Player'
 import { TournamentGameBanner, TournamentPage, Tournaments } from './pages/Tournaments'
 import { useSession } from './lib/session'
@@ -40,6 +43,7 @@ export function App() {
             <NavLink to="/verification">ვერიფიკაცია</NavLink>
             {me.roles?.includes('organizer') && <NavLink to="/organizer">ორგანიზატორი</NavLink>}
             {me.roles?.includes('admin') && <NavLink to="/admin/verifications">ვერიფიკაციები</NavLink>}
+            {isAdmin(me) && <NavLink to="/admin/fairplay">Fair Play</NavLink>}
             {gateway && <InboxBadge />}
             <NavLink to={`/player/${me.handle}`}>{me.handle}</NavLink>
             <span className={`dot ${status}`} title={status === 'ready' ? 'დაკავშირებულია' : 'კავშირი აღდგება…'} />
@@ -82,6 +86,9 @@ export function App() {
           <Route path="/admin/verifications" element={<Private><AdminVerifications /></Private>} />
           <Route path="/organizer" element={<Private><Organizer /></Private>} />
           <Route path="/blocks" element={<Private><Blocks /></Private>} />
+          <Route path="/fairplay/reports" element={<Private><MyReports /></Private>} />
+          <Route path="/admin/fairplay" element={<Private><AdminOnly><AdminFairPlay /></AdminOnly></Private>} />
+          <Route path="/admin/fairplay/case/:id" element={<Private><AdminOnly><AdminCase /></AdminOnly></Private>} />
           <Route path="*" element={<p className="muted">გვერდი ვერ მოიძებნა.</p>} />
         </Routes>
       </main>

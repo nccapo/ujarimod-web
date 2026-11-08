@@ -8,6 +8,12 @@ export type InboxItem = {
   params?: Record<string, string>
   created_at?: string
   read?: boolean
+  // Release 2 topics (OPEN-N06 proposal): Georgian text Notification
+  // rendered once from a versioned template, and the web path it points to.
+  title?: string
+  body?: string
+  link?: string
+  template?: string
 }
 
 /** The counters of an inbox, from notification.inbox, notification.changed or mark-read. */
@@ -50,9 +56,30 @@ export function badge(unread: string | number | undefined): string {
 const topics: Record<string, string> = {
   TOPIC_EMAIL_VERIFIED: 'ელფოსტა დადასტურდა — ანგარიში სრულად აქტიურია.',
   TOPIC_VERIFY_EMAIL: 'დაადასტურე ელფოსტა — ბმული შენს ფოსტაშია.',
+  TOPIC_TOURNAMENT_REGISTERED: 'ტურნირზე რეგისტრაცია მიღებულია.',
+  TOPIC_TOURNAMENT_ROUND_PAIRED: 'ახალი ტურის წყვილები გამოქვეყნდა — შენი პარტია გელოდება.',
+  TOPIC_TOURNAMENT_RESULT: 'ტურნირი დასრულდა — საბოლოო ცხრილი გამოქვეყნდა.',
+  TOPIC_TOURNAMENT_DISQUALIFIED: 'Fair Play-ის გადაწყვეტილებით ტურნირიდან დისკვალიფიცირებული ხარ.',
+  TOPIC_TOURNAMENT_PAUSED: 'ტურნირი შეჩერდა პლატფორმის ხარვეზის გამო — პარტიები იმავე დროით გაგრძელდება.',
+  TOPIC_TOURNAMENT_RESUMED: 'ტურნირი გაგრძელდა — შეჩერებული პარტიები განახლდა.',
+  TOPIC_TOURNAMENT_CANCELLED: 'ტურნირი გაუქმდა.',
+  TOPIC_FAIRPLAY_REPORT_RECEIVED: 'შენი საჩივარი მიღებულია.',
+  TOPIC_FAIRPLAY_REPORT_REVIEWED: 'შენი საჩივარი განხილულია.',
+  TOPIC_FAIRPLAY_DECISION: 'Fair Play-ის გადაწყვეტილებით ანგარიშზე შეზღუდვა დაგეკისრა.',
+  TOPIC_FAIRPLAY_SANCTION_REVOKED: 'შენზე დაწესებული შეზღუდვა მოიხსნა.',
+  TOPIC_FAIRPLAY_SANCTION_RESTORED: 'შენზე დაწესებული შეზღუდვა კვლავ მოქმედებს.',
 }
 
 /** text is an item's Georgian text; an unknown topic still shows something. */
-export function text(item: Pick<InboxItem, 'topic'>): string {
-  return topics[item.topic] ?? 'ახალი შეტყობინება'
+export function text(item: Pick<InboxItem, 'topic' | 'body' | 'title'>): string {
+  return item.body || item.title || topics[item.topic] || 'ახალი შეტყობინება'
+}
+
+/**
+ * link is an item's in-app path, or "" when it has none or the server sent
+ * something that is not a path of this site (never an outside URL).
+ */
+export function link(item: Pick<InboxItem, 'link'>): string {
+  const l = item.link ?? ''
+  return l.startsWith('/') && !l.startsWith('//') && !l.includes('\\') ? l : ''
 }

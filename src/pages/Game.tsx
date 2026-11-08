@@ -7,9 +7,11 @@ import { formatClock, newer, type Color, type Snapshot } from '../lib/chess'
 import { useGateway, useSession } from '../lib/session'
 import { terminations } from '../lib/labels'
 import { seat as tournamentSeat, type Assignment } from '../lib/tournament'
+import { paused, PausedText } from '../lib/incident'
+import { ReportForm } from './FairPlay'
 
 type Seat = { color: Color | ''; opponent: string; tournament?: string }
-type Summary = { outcome: string; termination: string }
+type Summary = { outcome: string; termination: string; opponent?: { player_id?: string }; finished_at?: string }
 
 const outcomes: Record<string, string> = { WIN: 'მოიგე! 🎉', DRAW: 'ფრე', LOSS: 'წააგე' }
 const failures: Record<string, string> = {
@@ -20,6 +22,7 @@ const failures: Record<string, string> = {
   ERROR_CODE_GAME_NOT_ACTIVE: 'პარტია ჯერ არ დაწყებულა.',
   ERROR_CODE_FORBIDDEN: 'ამ პარტიაში სვლა არ შეგიძლია.',
   ERROR_CODE_DRAW_OFFER_LIMIT: 'ფრე ერთ პარტიაში მაქსიმუმ ორჯერ შეიძლება შესთავაზო.',
+  ERROR_CODE_GAME_PAUSED: 'პარტია შეჩერებულია — გაგრძელებამდე სვლა არ შეიძლება.',
 }
 
 function seatOf(gameId: string): Seat {
@@ -43,6 +46,7 @@ export function Game() {
   const [error, setError] = useState('')
   const [myOffer, setMyOffer] = useState('')
   const [summary, setSummary] = useState<Summary | null>(null)
+  const [reporting, setReporting] = useState(false)
   const snapRef = useRef<Snapshot | null>(null)
 
   const take = useCallback((s: Snapshot | undefined) => {
@@ -162,6 +166,7 @@ export function Game() {
 
   if (!snap) return <p className="muted">{error || 'პარტია იტვირთება…'}</p>
 
+  // A paused game's clocks are frozen: nothing runs until it resumes.
   const elapsed = snap.status === 'GAME_STATUS_ACTIVE' ? now - received : 0
   const clock = (c: Color) => {
     const base = Number(c === 'COLOR_WHITE' ? snap.clocks?.white_remaining_ms : snap.clocks?.black_remaining_ms) || 0
@@ -182,6 +187,7 @@ export function Game() {
 
   return (
     <div className="game">
+      {paused(snap) && <div className="banner paused-banner" role="status">{PausedText}</div>}
       <div className="board-col">
         <Clock c={top} />
         <div className="board">
@@ -207,6 +213,13 @@ export function Game() {
             )}
             {summary && <p>{terminations[summary.termination] ?? ''}</p>}
             {snap.status === 'GAME_STATUS_FINISHED' && <Link to={`/game/${id}/moves`}>სვლები და PGN</Link>}
+            {snap.status === 'GAME_STATUS_FINISHED' && (seat.opponent || summary?.opponent?.player_id) && (
+              reporting ? (
+                <ReportForm gameId={id} accusedId={seat.opponent || summary!.opponent!.player_id!} onClose={() => setReporting(false)} />
+              ) : (
+                <button className="link" onClick={() => setReporting(true)}>საჩივარი მეტოქეზე</button>
+              )
+            )}
             {seat.tournament ? (
               <Link className="button" to={`/tournament/${seat.tournament}`}>ტურნირში დაბრუნება</Link>
             ) : (
@@ -229,6 +242,8 @@ export function Game() {
             )}
             <button className="danger" onClick={() => confirm('ნამდვილად ნებდები?') && void send('resign')}>დანებება</button>
           </>
+        ) : paused(snap) ? (
+          <p>პარტია შეჩერებულია. ყველა მოქმედება გაგრძელებამდე მიუწვდომელია.</p>
         ) : (
           <p>პარტია იწყება…</p>
         )}
