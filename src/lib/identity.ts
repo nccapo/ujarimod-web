@@ -9,7 +9,10 @@ export type Me = {
   display_name: string
   email: string
   email_verified: boolean
+  /** Roles this session can use. */
   roles?: string[]
+  /** Roles the account holds that need a new login with TOTP. */
+  roles_pending?: string[]
 }
 
 export type Tokens = { account_id: string; access_token: string; expires_in: number }
@@ -19,6 +22,9 @@ export type LoginStep =
   | ({ status: 'signed_in' } & Tokens)
   | { status: 'signup_required'; ticket: string; email: string; invite_required: boolean }
   | { status: 'totp_required'; ticket: string }
+  | { status: 'totp_setup_required'; ticket: string }
+
+export type TOTPSetup = { secret: string; otpauth_uri: string }
 
 export type LoginOptions = { google: boolean; invite_only: boolean }
 
@@ -54,6 +60,8 @@ export const identity = {
   signup: (ticket: string, handle: string, displayName: string, inviteCode: string) =>
     post<LoginStep>('/v1/login/signup', { ticket, handle, display_name: displayName, invite_code: inviteCode }),
   verifyTOTP: (ticket: string, code: string) => post<LoginStep>('/v1/login/totp', { ticket, code }),
+  beginTOTPSetup: (ticket: string) => post<TOTPSetup>('/v1/login/totp/setup', { ticket }),
+  confirmTOTPSetup: (ticket: string, code: string) => post<LoginStep>('/v1/login/totp/setup/confirm', { ticket, code }),
   /** googleStartURL is a full-page navigation target, not a fetch. */
   googleStartURL: '/v1/login/google/start',
   refresh: () => post<Tokens>('/v1/session/refresh'),

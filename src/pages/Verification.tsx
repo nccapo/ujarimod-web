@@ -29,7 +29,7 @@ function Status({ r }: { r: Req | null }) {
 }
 
 export function Verification() {
-  const { me, token, reloadMe } = useSession()
+  const { me, token, reloadMe, logout } = useSession()
   const [mine, setMine] = useState<Mine | null>(null)
   const [error, setError] = useState('')
 
@@ -45,14 +45,22 @@ export function Verification() {
   if (error && !mine) return <p className="error">{error}</p>
   if (!mine || !me) return <p className="muted">იტვირთება…</p>
   const organizer = me.roles?.includes('organizer')
+  const pending = me.roles_pending?.includes('organizer')
   return (
     <div className="verification">
       <h1>ვერიფიკაცია</h1>
       <section className="card">
         <h2>ორგანიზატორის სტატუსი</h2>
-        <p className="muted small">ორგანიზატორი ატარებს Challenger ტურნირებს. ადმინისტრაცია განაცხადს 48 საათში განიხილავს; უარის შემთხვევაში ხელახლა განაცხადი ერთი თვის შემდეგ შეიძლება. პირადობის ფოტო საჭირო არ არის.</p>
-        {organizer ? <p className="notice">ორგანიზატორის სტატუსი გაქვს.</p> : <Status r={mine.organizer} />}
-        {!organizer && mine.organizer?.status !== 'SUBMITTED' && (
+        <p className="muted small">ორგანიზატორი ატარებს Challenger ტურნირებს. ადმინისტრაცია განაცხადს 48 საათში განიხილავს; უარის შემთხვევაში ხელახლა განაცხადი ერთი თვის შემდეგ შეიძლება. პირადობის ფოტო საჭირო არ არის. დადასტურების შემდეგ, შემდეგი შესვლისას დააყენებ ორეტაპიან დაცვას (TOTP): ის ორგანიზატორისთვის სავალდებულოა.</p>
+        {organizer && <p className="notice">ორგანიზატორის სტატუსი გაქვს.</p>}
+        {pending && (
+          <p className="notice">
+            განაცხადი დადასტურდა. ორგანიზატორის შესაძლებლობები ჩაირთვება შემდეგი შესვლისას, ორეტაპიანი დაცვის (TOTP) დაყენების შემდეგ. მიმდინარე თამაშს ეს არ შეეხება.{' '}
+            <button className="link" onClick={() => void logout()}>გასვლა და ხელახლა შესვლა</button>
+          </p>
+        )}
+        {!organizer && !pending && <Status r={mine.organizer} />}
+        {!organizer && !pending && mine.organizer?.status !== 'SUBMITTED' && (
           <OrganizerForm email={me.email} onDone={async () => { await load(); await reloadMe().catch(() => undefined) }} />
         )}
       </section>

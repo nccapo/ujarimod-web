@@ -8,6 +8,7 @@ export type Next =
   | { kind: 'done' }
   | { kind: 'signup'; ticket: string; email: string; inviteRequired: boolean }
   | { kind: 'totp'; ticket: string }
+  | { kind: 'totp_setup'; ticket: string }
 
 /** next says where a login step leads. */
 export function next(step: LoginStep): Next {
@@ -18,6 +19,8 @@ export function next(step: LoginStep): Next {
       return { kind: 'signup', ticket: step.ticket, email: step.email, inviteRequired: step.invite_required }
     case 'totp_required':
       return { kind: 'totp', ticket: step.ticket }
+    case 'totp_setup_required':
+      return { kind: 'totp_setup', ticket: step.ticket }
   }
 }
 
@@ -29,6 +32,11 @@ export function fragment(hash: string): Record<string, string> {
 /** normalizeCode keeps the digits of a typed or pasted code. */
 export function normalizeCode(s: string): string {
   return s.replace(/\D/g, '').slice(0, 6)
+}
+
+/** groupKey splits a TOTP key into groups of four for typing it by hand. */
+export function groupKey(secret: string): string {
+  return secret.match(/.{1,4}/g)?.join(' ') ?? ''
 }
 
 const messages: Record<string, string> = {

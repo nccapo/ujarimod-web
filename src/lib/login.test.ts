@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fragment, message, next, normalizeCode } from './login'
+import { fragment, groupKey, message, next, normalizeCode } from './login'
 
 describe('next', () => {
   it('routes every login step', () => {
@@ -11,6 +11,7 @@ describe('next', () => {
       inviteRequired: true,
     })
     expect(next({ status: 'totp_required', ticket: 'm' })).toEqual({ kind: 'totp', ticket: 'm' })
+    expect(next({ status: 'totp_setup_required', ticket: 's' })).toEqual({ kind: 'totp_setup', ticket: 's' })
   })
 })
 
@@ -25,6 +26,13 @@ describe('normalizeCode', () => {
   it('keeps six digits of a pasted code', () => {
     expect(normalizeCode(' 482 913 ')).toBe('482913')
     expect(normalizeCode('48-29-13-7')).toBe('482913')
+  })
+})
+
+describe('groupKey', () => {
+  it('splits a key into fours', () => {
+    expect(groupKey('ABCDEFGHIJ')).toBe('ABCD EFGH IJ')
+    expect(groupKey('')).toBe('')
   })
 })
 

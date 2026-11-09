@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { ApiError, identity, type LoginOptions, type LoginStep } from '../lib/identity'
-import { fragment, message, next, normalizeCode } from '../lib/login'
+import { ApiError, identity, type LoginOptions, type LoginStep, type TOTPSetup as Setup } from '../lib/identity'
+import { fragment, groupKey, message, next, normalizeCode } from '../lib/login'
 import { useSession } from '../lib/session'
 
 // Passwordless login (owner decision 2026-11-03): an emailed code or magic
 // link, or Google. The first login of an address asks for a handle (and,
-// in the closed beta, an invitation code); an admin adds a TOTP code.
+// in the closed beta, an invitation code); an account with a role adds a
+// TOTP code, and an Organizer without TOTP sets it up here.
 
 function errorText(e: unknown): string {
   if (e instanceof ApiError) {
@@ -33,6 +34,8 @@ function useStep() {
       nav('/login/signup', { replace: true, state: n })
     } else if (n.kind === 'totp') {
       nav('/login/totp', { replace: true, state: n })
+    } else if (n.kind === 'totp_setup') {
+      nav('/login/totp/setup', { replace: true, state: n })
     }
   }
 }
@@ -252,7 +255,7 @@ export function Signup() {
   )
 }
 
-/** TOTP is the second factor of an admin account. */
+/** TOTP is the second factor of an account with a role. */
 export function TOTP() {
   const follow = useStep()
   const t = useTicket()
@@ -282,6 +285,88 @@ export function TOTP() {
       </label>
       {error && <p className="error">{error}</p>}
       <button disabled={busy || code.length !== 6}>დადასტურება</button>
+    </form>
+  )
+}
+
+/** TOTPSetupPage is an Organizer's first TOTP enrollment during login. */
+export function TOTPSetupPage() {
+  const follow = useStep()
+  const t = useTicket()
+  const [setup, setSetup] = useState<Setup | null>(null)
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+  const [expired, setExpired] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const ticket = t?.ticket
+  useEffect(() => {
+    if (!ticket) return
+    identity
+      .beginTOTPSetup(ticket)
+      .then(setSetup)
+      .catch((e) => {
+        setExpired(e instanceof ApiError && e.code === 'invalid_ticket')
+        setError(errorText(e))
+      })
+  }, [ticket])
+  if (!t) return <Navigate to="/login" replace />
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await follow(await identity.confirmTOTPSetup(t.ticket, code))
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'invalid_ticket') {
+        setExpired(true)
+        setError('ცდები ამოიწურა ან ვადა გავიდა. შედი თავიდან: მიიღებ ახალ გასაღებს. ძველი ჩანაწერი აპლიკაციიდან წაშალე.')
+      } else if (err instanceof ApiError && err.code === 'invalid_code') {
+        setError('კოდი არასწორია. შეამოწმე, სწორად ჩაწერე თუ არა გასაღები და სწორია თუ არა ტელეფონის საათი.')
+      } else {
+        setError(errorText(err))
+      }
+      setCode('')
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (expired)
+    return (
+      <div className="card narrow">
+        <h1>ორეტაპიანი დაცვა</h1>
+        <p className="error">{error}</p>
+        <Link className="button" to="/login">
+          თავიდან
+        </Link>
+      </div>
+    )
+  return (
+    <form className="card narrow" onSubmit={submit}>
+      <h1>დააყენე ორეტაპიანი დაცვა</h1>
+      <p className="muted">ორგანიზატორის ანგარიშს ჭირდება ორეტაპიანი დაცვა (TOTP). ამის შემდეგ ყოველ შესვლაზე ელფოსტის გარდა აპლიკაციის კოდსაც შეიყვან.</p>
+      {setup ? (
+        <>
+          <p>
+            1. გახსენი ავთენტიფიკატორი აპლიკაცია (მაგალითად, Google Authenticator) და დაამატე ანგარიში ამ გასაღებით:
+          </p>
+          <p className="notice">
+            <code>{groupKey(setup.secret)}</code>
+          </p>
+          <p className="muted small">
+            აპლიკაცია ამავე მოწყობილობაზეა? <a href={setup.otpauth_uri}>გახსენი ბმულით</a>. გასაღები არავის გაუზიარო.
+          </p>
+          <label>
+            2. შეიყვანე აპლიკაციის 6-ნიშნა კოდი
+            {codeInput(code, setCode)}
+          </label>
+          {error && <p className="error">{error}</p>}
+          <button disabled={busy || code.length !== 6}>დადასტურება და შესვლა</button>
+        </>
+      ) : error ? (
+        <p className="error">{error}</p>
+      ) : (
+        <p>იტვირთება…</p>
+      )}
     </form>
   )
 }

@@ -95,6 +95,7 @@ function Review({ r, onDone }: { r: AdminReq; onDone: () => Promise<void> }) {
       </p>
       {r.has_evidence && (photo ? <img src={photo} alt="სელფი დოკუმენტით" style={{ maxWidth: '100%', maxHeight: 420 }} /> : <button className="secondary" onClick={() => void show()}>ფოტოს ნახვა</button>)}
       <label>მიზეზი / კომენტარი<input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      {r.kind === 'ORGANIZER' && <small>დადასტურების შემდეგ ორგანიზატორი შემდეგი შესვლისას დააყენებს ორეტაპიან დაცვას (TOTP).</small>}
       <div className="row">
         <button disabled={busy} onClick={() => void decide('APPROVE')}>დადასტურება</button>
         <button disabled={busy} className="danger" onClick={() => void decide('REJECT')}>უარყოფა</button>
