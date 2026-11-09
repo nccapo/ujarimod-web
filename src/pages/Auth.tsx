@@ -13,7 +13,7 @@ import { TotpQR } from '../components/TotpQR'
 function errorText(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.code === 'invalid_field' && e.fields) {
-      if (e.fields.handle) return 'სახელი: 3–20 ლათინური ასო, ციფრი ან _ (ზოგი სახელი დაკავებულია სისტემისთვის).'
+      if (e.fields.handle) return 'სახელი: 3–20 პატარა ლათინური ასო, ციფრი ან _ (ზოგი სახელი დაკავებულია სისტემისთვის).'
       if (e.fields.email) return 'ელფოსტის მისამართი არასწორია.'
       if (e.fields.display_name) return 'საჩვენებელი სახელი: მაქსიმუმ 40 სიმბოლო.'
     }
@@ -237,8 +237,8 @@ export function Signup() {
       </p>
       <label>
         მომხმარებლის სახელი
-        <input required autoFocus minLength={3} maxLength={20} pattern="[A-Za-z0-9_]+" value={form.handle} onChange={set('handle')} />
-        <small>3–20 ლათინური ასო, ციფრი ან _</small>
+        <input required autoFocus minLength={3} maxLength={20} pattern="[a-z0-9_]+" value={form.handle} onChange={(e) => setForm((f) => ({ ...f, handle: e.target.value.toLowerCase() }))} />
+        <small>3–20 პატარა ლათინური ასო, ციფრი ან _</small>
       </label>
       <label>
         საჩვენებელი სახელი

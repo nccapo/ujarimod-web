@@ -281,12 +281,13 @@ function defaultStart() {
 }
 
 // The categories an admin can create in release 2 (Christmas Cup needs the
-// knockout, later); Tournament checks them again.
+// knockout, later). A Challenger is only ever an Organizer's, with its seat cap,
+// on /organizer (OPEN-T06, decided 2026-12-15); Tournament refuses it from an
+// admin too.
 const createCategories = [
   { value: 'OPEN_100', label: 'Open 100' },
   { value: 'MASTERS', label: 'Masters' },
   { value: 'GRAND_SLAM', label: 'Grand Slam' },
-  { value: 'CHALLENGER', label: 'Challenger' },
 ] as const
 type CreateCategory = (typeof createCategories)[number]['value']
 const validSeries = (s: string) => /^[a-z][a-z0-9-]{1,39}$/.test(s.trim())
@@ -318,7 +319,7 @@ function CreateTournament({ onClose, onCreated }: { onClose: () => void; onCreat
       starts_at: new Date(start).toISOString(),
       ...(pause ? { round_pause_ms: Number(pause) * 60_000 } : {}),
       category,
-      ...(category === 'CHALLENGER' ? {} : { series_id: series.trim() }),
+      series_id: series.trim(),
     })
     setBusy(false)
     if (!r) return setError('კავშირი შეწყდა — შეამოწმე სია, სანამ თავიდან სცდი.')
@@ -328,7 +329,7 @@ function CreateTournament({ onClose, onCreated }: { onClose: () => void; onCreat
     if (t) onCreated(t)
   }
 
-  const ready = !!name.trim() && (category === 'CHALLENGER' || validSeries(series))
+  const ready = !!name.trim() && validSeries(series)
   return (
     <form className="ua-panel" onSubmit={(e) => void submit(e)} aria-labelledby="create-t">
       <h2 id="create-t">ახალი ტურნირი</h2>
@@ -354,19 +355,15 @@ function CreateTournament({ onClose, onCreated }: { onClose: () => void; onCreat
             {createCategories.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
           </select>
         </Field>
-        {category !== 'CHALLENGER' ? (
-          <Field label="სერია" id={ids.series} required hint="მაგ. kalanda, rtveli, birthday-masters">
-            <input id={ids.series} className="ua-input ua-mono" maxLength={40} value={series} onChange={(e) => setSeries(e.target.value.toLowerCase())} />
-          </Field>
-        ) : <div />}
+        <Field label="სერია" id={ids.series} required hint="მაგ. kalanda, rtveli, birthday-masters">
+          <input id={ids.series} className="ua-input ua-mono" maxLength={40} value={series} onChange={(e) => setSeries(e.target.value.toLowerCase())} />
+        </Field>
         <Field label="დაწყება" id={ids.start} required hint="რეგისტრაცია იხურება 15 წუთით ადრე">
           <input id={ids.start} className="ua-input" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
         </Field>
       </div>
       <p className="ua-hint">
-        {category === 'CHALLENGER'
-          ? 'ადმინის შექმნილ Challenger-ს ორგანიზატორი და ადგილების ლიმიტი არ აქვს (OPEN-T06 ღიაა). მისი ქულები 365 დღეში იწურება.'
-          : 'ერთი სერიის მომდევნო გათამაშება წინა გათამაშების ქულებს ჩაანაცვლებს. სახელის ან თარიღის შეცვლისას აირჩიე ის სერია, რომელსაც ტურნირი ანაცვლებს.'}
+        ერთი სერიის მომდევნო გათამაშება წინა გათამაშების ქულებს ჩაანაცვლებს. სახელის ან თარიღის შეცვლისას აირჩიე ის სერია, რომელსაც ტურნირი ანაცვლებს. Challenger-ს მხოლოდ ორგანიზატორი ქმნის.
       </p>
       {error && <Notice tone="danger" title={error} />}
       <div className="ua-actions">
