@@ -1,0 +1,52 @@
+# One origin for the browser. Upstreams default to the Kubernetes service names
+# and can be changed with UJR_WEB_IDENTITY_UPSTREAM and UJR_WEB_GATEWAY_UPSTREAM.
+#
+# trusted_proxies: the platform's ingress is on a private address. Caddy keeps
+# its X-Forwarded-For and appends the peer, so Identity's per-IP limits see the
+# real client (UJR_IDENTITY_TRUSTED_PROXIES must cover this pod too).
+{
+	admin off
+	auto_https off
+	persist_config off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:8088 {
+	handle /healthz {
+		respond "ok" 200
+	}
+	# Caddy forwards Host and Origin as the browser sent them; both services
+	# check Origin against their allowlists.
+	handle /v1/* {
+		reverse_proxy {$UJR_WEB_IDENTITY_UPSTREAM:identity:8082}
+	}
+	handle /ws {
+		reverse_proxy {$UJR_WEB_GATEWAY_UPSTREAM:gateway:8080}
+	}
+	handle /public/* {
+		reverse_proxy {$UJR_WEB_GATEWAY_UPSTREAM:gateway:8080}
+	}
+	handle {
+		root * /srv
+		# Vite fingerprints everything under /assets; index.html must be
+		# revalidated so a deploy reaches browsers.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header ?Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	log {
+		output stdout
+		format json
+	}
+}
