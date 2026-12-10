@@ -1,0 +1,97 @@
+// Pure helpers for the admin panel (bible: admin-design-brief.md): the
+// theme choice, the 48-hour verification deadline (sporting-rules.md §9,
+// §11) and the Home counters. Times are shown in Asia/Tbilisi.
+
+export type ThemeChoice = 'system' | 'light' | 'dark'
+export type Theme = 'light' | 'dark'
+export type Tone = 'danger' | 'warning' | 'neutral'
+
+export const THEME_KEY = 'ujr.admin.theme'
+export const TZ = 'Asia/Tbilisi'
+export const ANSWER_WITHIN_MS = 48 * 3_600_000
+export const WARN_UNDER_MS = 12 * 3_600_000
+
+export function resolveTheme(choice: ThemeChoice, prefersDark: boolean): Theme {
+  if (choice === 'system') return prefersDark ? 'dark' : 'light'
+  return choice
+}
+
+export function readChoice(stored: string | null): ThemeChoice {
+  return stored === 'light' || stored === 'dark' ? stored : 'system'
+}
+
+/** envName is the environment badge: dev locally, else the build's VITE_UJR_ENV, else production (the safe, loud default). */
+export function envName(dev: boolean, configured: string | undefined): 'dev' | 'staging' | 'production' {
+  if (configured === 'dev' || configured === 'staging' || configured === 'production') return configured
+  return dev ? 'dev' : 'production'
+}
+
+/** remainingMs is the time left until a request's answer is due (negative once overdue). */
+export function remainingMs(submittedAt: string, now: number): number {
+  return Date.parse(submittedAt) + ANSWER_WITHIN_MS - now
+}
+
+export function tone(ms: number): Tone {
+  return ms <= 0 ? 'danger' : ms < WARN_UNDER_MS ? 'warning' : 'neutral'
+}
+
+/** span prints a duration as "11 სთ 05 წთ" (minutes rounded down). */
+export function span(ms: number): string {
+  const minutes = Math.floor(Math.abs(ms) / 60_000)
+  const h = Math.floor(minutes / 60)
+  const m = String(minutes % 60).padStart(2, '0')
+  return h > 0 ? `${h} სთ ${m} წთ` : `${minutes % 60} წთ`
+}
+
+export function deadlineLabel(ms: number): string {
+  return ms <= 0 ? `ვადა გავიდა · ${span(ms)}` : `დარჩა ${span(ms)}`
+}
+
+export type VerificationSummary = { total: number; organizer: number; title: number; oldestRemaining: number | null }
+
+export function summarizeVerifications(reqs: { kind: string; submitted_at: string }[], now: number): VerificationSummary {
+  let oldest: number | null = null
+  for (const r of reqs) {
+    const left = remainingMs(r.submitted_at, now)
+    if (!Number.isNaN(left) && (oldest === null || left < oldest)) oldest = left
+  }
+  return {
+    total: reqs.length,
+    organizer: reqs.filter((r) => r.kind === 'ORGANIZER').length,
+    title: reqs.filter((r) => r.kind === 'TITLE').length,
+    oldestRemaining: oldest,
+  }
+}
+
+const day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' })
+
+/** sameTbilisiDay tells whether two instants fall on the same calendar day in Tbilisi. */
+export function sameTbilisiDay(a: number, b: number): boolean {
+  return day.format(a) === day.format(b)
+}
+
+export type TournamentSummary = { held: { name: string }[]; running: number; today: number }
+
+export function summarizeTournaments(list: { name: string; status: string; starts_at?: string }[], now: number): TournamentSummary {
+  return {
+    held: list.filter((t) => t.status === 'TOURNAMENT_STATUS_ON_HOLD'),
+    running: list.filter((t) => t.status === 'TOURNAMENT_STATUS_RUNNING').length,
+    today: list.filter((t) => t.starts_at && sameTbilisiDay(Date.parse(t.starts_at), now)).length,
+  }
+}
+
+/** ago prints how long ago something happened ("6 სთ წინ"). */
+export function ago(iso: string, now: number): string {
+  return `${span(now - Date.parse(iso))} წინ`
+}
+
+// Browsers without Georgian locale data print English month names for
+// 'ka-GE', so the month is spelled here and only the parts come from Intl.
+const months = ['იან', 'თებ', 'მარ', 'აპრ', 'მაი', 'ივნ', 'ივლ', 'აგვ', 'სექ', 'ოქტ', 'ნოე', 'დეკ']
+const parts = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+/** tbilisi prints an instant as "10 დეკ, 15:03" in Tbilisi time. */
+export function tbilisi(ms: number): string {
+  const p = Object.fromEntries(parts.formatToParts(ms).map((x) => [x.type, x.value]))
+  return `${Number(p.day)} ${months[Number(p.month) - 1]}, ${p.hour}:${p.minute}`
+}

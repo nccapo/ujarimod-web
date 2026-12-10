@@ -89,7 +89,6 @@ export function AdminFairPlay() {
         </table>
       )}
       <RemoveLive />
-      <Incidents />
     </div>
   )
 }
@@ -135,7 +134,7 @@ function RemoveLive() {
 }
 
 /** Incidents pauses or resumes every tournament game and aborts Friendly games. */
-function Incidents() {
+export function Incidents() {
   const gw = useGateway()
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)

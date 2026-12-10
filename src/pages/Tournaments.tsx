@@ -44,7 +44,7 @@ const failures: Record<string, string> = {
   ERROR_CODE_VERSION_CONFLICT: 'ტურნირი ამასობაში შეიცვალა — ნაჩვენებია ახალი მდგომარეობა, სცადე თავიდან.',
   OVERLOADED: 'სერვერი გადატვირთულია, სცადე მოგვიანებით.',
 }
-const failure = (c: string) => failures[c] ?? `შეცდომა: ${c}`
+export const failure = (c: string) => failures[c] ?? `შეცდომა: ${c}`
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('ka-GE', { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 const control = (t: Tournament) => poolLabel(t.time_control?.initial_ms ?? 0, t.time_control?.increment_ms ?? 0)
 
@@ -181,7 +181,7 @@ type CreateCategory = (typeof createCategories)[number]['value']
 const seriesPattern = '[a-z][a-z0-9\\-]{1,39}'
 const validSeries = (s: string) => /^[a-z][a-z0-9-]{1,39}$/.test(s.trim())
 
-function CreateTournament() {
+export function CreateTournament() {
   const gw = useGateway()
   const nav = useNavigate()
   const [name, setName] = useState('')

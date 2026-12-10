@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { GoogleDone, Login, LoginLink, Signup, TOTP, TOTPSetupPage, VerifyEmail } from './pages/Auth'
 import { Game } from './pages/Game'
 import { GameRecord } from './pages/GameRecord'
@@ -8,7 +8,10 @@ import { Ranking } from './pages/Ranking'
 import { HeaderSearch, PlayerSearch } from './pages/Search'
 import { Lobby } from './pages/Lobby'
 import { Inbox, InboxBadge } from './pages/Inbox'
-import { AdminCase, AdminFairPlay, AdminOnly } from './pages/Admin'
+import { AdminCase, AdminFairPlay } from './pages/Admin'
+import { AdminLayout } from './admin/AdminLayout'
+import { AdminHome } from './admin/AdminHome'
+import { AdminIncidents, AdminTournaments } from './admin/AdminPages'
 import { MyReports } from './pages/FairPlay'
 import { isAdmin } from './lib/fairplay'
 import { Leaderboard, Player } from './pages/Player'
@@ -27,8 +30,28 @@ function Private({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
+// The admin panel has its own Shell (admin/AdminLayout) instead of the
+// player header, nav and footer.
+function AdminApp() {
+  return (
+    <Routes>
+      <Route path="/admin" element={<AdminLayout />}>
+        <Route index element={<AdminHome />} />
+        <Route path="verifications" element={<AdminVerifications />} />
+        <Route path="fairplay" element={<AdminFairPlay />} />
+        <Route path="fairplay/case/:id" element={<AdminCase />} />
+        <Route path="incidents" element={<AdminIncidents />} />
+        <Route path="tournaments" element={<AdminTournaments />} />
+        <Route path="*" element={<p className="ua-muted">გვერდი ვერ მოიძებნა.</p>} />
+      </Route>
+    </Routes>
+  )
+}
+
 export function App() {
   const { me, status, logout, gateway } = useSession()
+  const { pathname } = useLocation()
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) return <AdminApp />
   return (
     <>
       <header>
@@ -42,8 +65,7 @@ export function App() {
             <HeaderSearch />
             <NavLink to="/verification">ვერიფიკაცია</NavLink>
             {me.roles?.includes('organizer') && <NavLink to="/organizer">ორგანიზატორი</NavLink>}
-            {me.roles?.includes('admin') && <NavLink to="/admin/verifications">ვერიფიკაციები</NavLink>}
-            {isAdmin(me) && <NavLink to="/admin/fairplay">Fair Play</NavLink>}
+            {isAdmin(me) && <NavLink to="/admin">ადმინი</NavLink>}
             {gateway && <InboxBadge />}
             <NavLink to={`/player/${me.handle}`}>{me.handle}</NavLink>
             <span className={`dot ${status}`} title={status === 'ready' ? 'დაკავშირებულია' : 'კავშირი აღდგება…'} />
@@ -84,12 +106,9 @@ export function App() {
           <Route path="/tournament/:id" element={<Private><TournamentPage /></Private>} />
           <Route path="/inbox" element={<Private><Inbox /></Private>} />
           <Route path="/verification" element={<Private><Verification /></Private>} />
-          <Route path="/admin/verifications" element={<Private><AdminVerifications /></Private>} />
           <Route path="/organizer" element={<Private><Organizer /></Private>} />
           <Route path="/blocks" element={<Private><Blocks /></Private>} />
           <Route path="/fairplay/reports" element={<Private><MyReports /></Private>} />
-          <Route path="/admin/fairplay" element={<Private><AdminOnly><AdminFairPlay /></AdminOnly></Private>} />
-          <Route path="/admin/fairplay/case/:id" element={<Private><AdminOnly><AdminCase /></AdminOnly></Private>} />
           <Route path="*" element={<p className="muted">გვერდი ვერ მოიძებნა.</p>} />
         </Routes>
       </main>
