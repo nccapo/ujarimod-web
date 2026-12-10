@@ -1,46 +1,7 @@
-/* Admin panel: interim black-and-white tokens (bible: admin-design-brief.md
-   v0.1; OPEN-W01 is still open). Everything is scoped to .ua-root so the
-   player pages keep their own look. When the brand book lands, change the
-   token values here only. */
+/* Admin panel layout and components. The tokens and the theme are shared
+   with the player pages (../tokens.css, lib/theme.ts). */
 
-.ua-root, .ua-root[data-theme='light'] {
-  --color-bg: #FFFFFF; --color-surface: #FAFAFA; --color-surface-2: #F4F4F5;
-  --color-border: #E4E4E7; --color-border-strong: #A1A1AA;
-  --color-text: #0A0A0A; --color-text-muted: #6B6B73;
-  --color-accent: #0A0A0A; --color-accent-text: #FFFFFF;
-  --color-danger: #B42318; --color-warning: #B54708; --color-success: #067647; --color-info: #175CD3;
-  --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.12);
-  --scrim: rgb(10 10 10 / 0.32);
-  color-scheme: light;
-}
-.ua-root[data-theme='dark'] {
-  --color-bg: #0A0A0A; --color-surface: #141414; --color-surface-2: #1C1C1C;
-  --color-border: #262626; --color-border-strong: #52525B;
-  --color-text: #FAFAFA; --color-text-muted: #A1A1AA;
-  --color-accent: #FAFAFA; --color-accent-text: #0A0A0A;
-  --color-danger: #F97066; --color-warning: #FDB022; --color-success: #47CD89; --color-info: #84CAFF;
-  --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.5);
-  --scrim: rgb(0 0 0 / 0.6);
-  color-scheme: dark;
-}
 .ua-root {
-  --font-sans: 'Noto Sans Georgian', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
-  --text-xs: 12px; --text-sm: 14px; --text-base: 16px; --text-lg: 20px; --text-2xl: 24px; --text-3xl: 32px;
-  --weight-regular: 400; --weight-medium: 500; --weight-semibold: 600;
-  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px; --space-8: 32px; --space-12: 48px;
-  --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px;
-  --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-text);
-  --sidebar-width: 248px;
-
-  /* The player stylesheet's variables, mapped onto the admin tokens, so the
-     pages that moved into the panel unchanged take its look. */
-  --bg: var(--color-bg); --surface: var(--color-surface); --text: var(--color-text);
-  --muted: var(--color-text-muted); --border: var(--color-border);
-  --accent: var(--color-accent); --accent-text: var(--color-accent-text);
-  --danger: var(--color-danger); --active: var(--color-surface-2);
-  --win: var(--color-success); --loss: var(--color-danger);
-
   min-height: 100vh; font-family: var(--font-sans); font-size: var(--text-base); line-height: 1.5;
   color: var(--color-text); background: var(--color-bg); -webkit-font-smoothing: antialiased;
 }
@@ -116,13 +77,6 @@
 .ua-root .ua-btn:disabled { opacity: .38; cursor: not-allowed; }
 .ua-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: ua-spin .8s linear infinite; flex: none; }
 @keyframes ua-spin { to { transform: rotate(360deg); } }
-
-/* Segmented control (theme switch) */
-.ua-seg { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
-.ua-root .ua-seg button { height: 30px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: transparent; font: inherit;
-  font-size: var(--text-xs); font-weight: var(--weight-medium); color: var(--color-text-muted); cursor: pointer; }
-.ua-root .ua-seg button:hover { color: var(--color-text); }
-.ua-root .ua-seg button[aria-pressed='true'] { background: var(--color-bg); color: var(--color-text); box-shadow: 0 0 0 1px var(--color-border); }
 
 /* Badges: status is always text plus a mark, never color alone */
 .ua-badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 var(--space-2); border-radius: var(--radius-sm);

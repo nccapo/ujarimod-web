@@ -4,9 +4,7 @@ import {
   isParty,
   tournamentActions,
   envName,
-  readChoice,
   remainingMs,
-  resolveTheme,
   sameTbilisiDay,
   span,
   summarizeTournaments,
@@ -17,20 +15,6 @@ import {
 
 const H = 3_600_000
 const now = Date.parse('2026-12-10T11:03:00Z') // 15:03 in Tbilisi
-
-describe('admin theme', () => {
-  it('follows the system until a theme is chosen', () => {
-    expect(resolveTheme('system', true)).toBe('dark')
-    expect(resolveTheme('system', false)).toBe('light')
-    expect(resolveTheme('light', true)).toBe('light')
-    expect(resolveTheme('dark', false)).toBe('dark')
-  })
-  it('reads only a known stored choice', () => {
-    expect(readChoice('dark')).toBe('dark')
-    expect(readChoice('blue')).toBe('system')
-    expect(readChoice(null)).toBe('system')
-  })
-})
 
 describe('environment badge', () => {
   it('is dev locally and production when a build names nothing', () => {

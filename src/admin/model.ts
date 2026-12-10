@@ -1,24 +1,12 @@
 // Pure helpers for the admin panel (bible: admin-design-brief.md): the
-// theme choice, the 48-hour verification deadline (sporting-rules.md §9,
+// environment badge, the 48-hour verification deadline (sporting-rules.md §9,
 // §11) and the Home counters. Times are shown in Asia/Tbilisi.
 
-export type ThemeChoice = 'system' | 'light' | 'dark'
-export type Theme = 'light' | 'dark'
 export type Tone = 'danger' | 'warning' | 'neutral'
 
-export const THEME_KEY = 'ujr.admin.theme'
 export const TZ = 'Asia/Tbilisi'
 export const ANSWER_WITHIN_MS = 48 * 3_600_000
 export const WARN_UNDER_MS = 12 * 3_600_000
-
-export function resolveTheme(choice: ThemeChoice, prefersDark: boolean): Theme {
-  if (choice === 'system') return prefersDark ? 'dark' : 'light'
-  return choice
-}
-
-export function readChoice(stored: string | null): ThemeChoice {
-  return stored === 'light' || stored === 'dark' ? stored : 'system'
-}
 
 /** envName is the environment badge: dev locally, else the build's VITE_UJR_ENV, else production (the safe, loud default). */
 export function envName(dev: boolean, configured: string | undefined): 'dev' | 'staging' | 'production' {

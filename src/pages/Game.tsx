@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Chessboard } from 'react-chessboard'
+import { boardLook } from '../lib/board'
 import { Link, useParams } from 'react-router-dom'
 import { commandEnvelope, errorCode, type Msg } from '../lib/gateway'
 import { formatClock, newer, type Color, type Snapshot } from '../lib/chess'
@@ -193,6 +194,7 @@ export function Game() {
         <div className="board">
           <Chessboard
             options={{
+              ...boardLook,
               id: `game-${id}`,
               position: preview ?? snap.fen,
               boardOrientation: bottom === 'COLOR_BLACK' ? 'black' : 'white',

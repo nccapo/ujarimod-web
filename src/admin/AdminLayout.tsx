@@ -7,16 +7,13 @@ import type { Tournament } from '../lib/tournament'
 import { verification } from '../lib/verification'
 import {
   envName,
-  readChoice,
-  resolveTheme,
   summarizeTournaments,
   summarizeVerifications,
   tbilisi,
-  THEME_KEY,
-  type ThemeChoice,
   type TournamentSummary,
   type VerificationSummary,
 } from './model'
+import { ThemeSwitch } from '../components/ThemeSwitch'
 import './admin.css'
 
 // The admin panel's Shell (bible: admin-design-brief.md §4): sidebar, top
@@ -35,23 +32,6 @@ export type Counts = {
 export const useCounts = () => useOutletContext<Counts>()
 
 const env = envName(import.meta.env.DEV, import.meta.env.VITE_UJR_ENV)
-
-function useTheme() {
-  const [choice, setChoice] = useState<ThemeChoice>(() => readChoice(localStorage.getItem(THEME_KEY)))
-  const [prefersDark, setPrefersDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
-  useEffect(() => {
-    const m = matchMedia('(prefers-color-scheme: dark)')
-    const on = () => setPrefersDark(m.matches)
-    m.addEventListener('change', on)
-    return () => m.removeEventListener('change', on)
-  }, [])
-  const pick = (c: ThemeChoice) => {
-    setChoice(c)
-    if (c === 'system') localStorage.removeItem(THEME_KEY)
-    else localStorage.setItem(THEME_KEY, c)
-  }
-  return { choice, theme: resolveTheme(choice, prefersDark), pick }
-}
 
 /** useAdminCounts reads the queues behind the sidebar counters and Home, again on every page change and reconnect. */
 function useAdminCounts(): Counts {
@@ -103,19 +83,13 @@ function Count({ n }: { n: Read<{ total?: number; open?: number }> }) {
 
 function Shell({ children, counts }: { children: ReactNode; counts: Counts }) {
   const { me, status, logout } = useSession()
-  const { choice, theme, pick } = useTheme()
   const [clock, setClock] = useState(() => Date.now())
   useEffect(() => {
     const id = setInterval(() => setClock(Date.now()), 30_000)
     return () => clearInterval(id)
   }, [])
-  const choices: { key: ThemeChoice; label: string }[] = [
-    { key: 'system', label: 'სისტემა' },
-    { key: 'light', label: 'ღია' },
-    { key: 'dark', label: 'მუქი' },
-  ]
   return (
-    <div className="ua-root" data-theme={theme}>
+    <div className="ua-root">
       {status === 'offline' && (
         <div className="ua-offline" role="alert">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
@@ -162,11 +136,7 @@ function Shell({ children, counts }: { children: ReactNode; counts: Counts }) {
               <span>{me?.handle}</span>
               <span className="ua-badge ua-badge--success">TOTP</span>
             </div>
-            <div className="ua-seg" role="group" aria-label="თემა">
-              {choices.map((c) => (
-                <button key={c.key} type="button" aria-pressed={choice === c.key} onClick={() => pick(c.key)}>{c.label}</button>
-              ))}
-            </div>
+            <ThemeSwitch />
             <button type="button" className="ua-btn ua-btn--text ua-btn--sm" onClick={() => void logout()}>გასვლა</button>
           </header>
           <main className="ua-main">{children}</main>
