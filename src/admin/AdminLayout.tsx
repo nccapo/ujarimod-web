@@ -28,6 +28,8 @@ export type Counts = {
   cases: Read<{ open: number; oldest?: string }>
   tournaments: Read<TournamentSummary>
   at: number
+  /** refresh reads the counters again, after a page changed a queue. */
+  refresh: () => void
 }
 
 export const useCounts = () => useOutletContext<Counts>()
@@ -56,7 +58,7 @@ function useAdminCounts(): Counts {
   const { me, gateway, token } = useSession()
   const admin = isAdmin(me)
   const { pathname } = useLocation()
-  const [counts, setCounts] = useState<Counts>({ verifications: undefined, cases: undefined, tournaments: undefined, at: Date.now() })
+  const [counts, setCounts] = useState<Omit<Counts, 'refresh'>>({ verifications: undefined, cases: undefined, tournaments: undefined, at: Date.now() })
 
   const read = useCallback(async () => {
     if (!gateway || !admin) return
@@ -90,7 +92,7 @@ function useAdminCounts(): Counts {
     void read()
   }, [read, pathname])
   useEffect(() => gateway?.on('ready', () => void read()), [gateway, read])
-  return counts
+  return { ...counts, refresh: () => void read() }
 }
 
 function Count({ n }: { n: Read<{ total?: number; open?: number }> }) {

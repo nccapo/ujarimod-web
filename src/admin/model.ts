@@ -95,3 +95,23 @@ export function tbilisi(ms: number): string {
   const p = Object.fromEntries(parts.formatToParts(ms).map((x) => [x.type, x.value]))
   return `${Number(p.day)} ${months[Number(p.month) - 1]}, ${p.hour}:${p.minute}`
 }
+
+/** tournamentActions says which admin buttons a tournament offers; Tournament still decides. */
+export function tournamentActions(status: string) {
+  const held = status === 'TOURNAMENT_STATUS_ON_HOLD'
+  return {
+    hold: status === 'TOURNAMENT_STATUS_RUNNING',
+    resume: held,
+    cancel: held || status === 'TOURNAMENT_STATUS_REGISTRATION_OPEN' || status === 'TOURNAMENT_STATUS_REGISTRATION_CLOSED',
+  }
+}
+
+/**
+ * isParty says whether an admin is a party to a Fair Play case (accused or
+ * reporter), so the page can explain before Fair Play answers RECUSED. A
+ * sanctioned admin is also recused; the server checks that.
+ */
+export function isParty(adminId: string | undefined, c: { accused_id: string } | undefined, reports: { reporter_id: string }[] = []): boolean {
+  if (!adminId || !c) return false
+  return c.accused_id === adminId || reports.some((r) => r.reporter_id === adminId)
+}

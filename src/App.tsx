@@ -8,17 +8,17 @@ import { Ranking } from './pages/Ranking'
 import { HeaderSearch, PlayerSearch } from './pages/Search'
 import { Lobby } from './pages/Lobby'
 import { Inbox, InboxBadge } from './pages/Inbox'
-import { AdminCase, AdminFairPlay } from './pages/Admin'
 import { AdminLayout } from './admin/AdminLayout'
 import { AdminHome } from './admin/AdminHome'
 import { AdminIncidents, AdminTournaments } from './admin/AdminPages'
+import { FairPlayCase, FairPlayCases } from './admin/FairPlay'
+import { Verifications } from './admin/Verifications'
 import { MyReports } from './pages/FairPlay'
 import { isAdmin } from './lib/fairplay'
 import { Leaderboard, Player } from './pages/Player'
 import { TournamentGameBanner, TournamentPage, Tournaments } from './pages/Tournaments'
 import { useSession } from './lib/session'
 import { Verification } from './pages/Verification'
-import { AdminVerifications } from './pages/AdminVerifications'
 import { Organizer } from './pages/Organizer'
 import { Blocks } from './pages/Blocks'
 
@@ -37,9 +37,9 @@ function AdminApp() {
     <Routes>
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<AdminHome />} />
-        <Route path="verifications" element={<AdminVerifications />} />
-        <Route path="fairplay" element={<AdminFairPlay />} />
-        <Route path="fairplay/case/:id" element={<AdminCase />} />
+        <Route path="verifications" element={<Verifications />} />
+        <Route path="fairplay" element={<FairPlayCases />} />
+        <Route path="fairplay/case/:id" element={<FairPlayCase />} />
         <Route path="incidents" element={<AdminIncidents />} />
         <Route path="tournaments" element={<AdminTournaments />} />
         <Route path="*" element={<p className="ua-muted">გვერდი ვერ მოიძებნა.</p>} />

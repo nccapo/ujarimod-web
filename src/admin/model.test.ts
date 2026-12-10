@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   deadlineLabel,
+  isParty,
+  tournamentActions,
   envName,
   readChoice,
   remainingMs,
@@ -88,5 +90,24 @@ describe('tournament counters', () => {
     expect(s.held.map((t) => t.name)).toEqual(['Open 100'])
     expect(s.running).toBe(1)
     expect(s.today).toBe(2)
+  })
+})
+
+describe('tournament admin actions', () => {
+  it('offers hold while running, resume and cancel while held, cancel before the start', () => {
+    expect(tournamentActions('TOURNAMENT_STATUS_RUNNING')).toEqual({ hold: true, resume: false, cancel: false })
+    expect(tournamentActions('TOURNAMENT_STATUS_ON_HOLD')).toEqual({ hold: false, resume: true, cancel: true })
+    expect(tournamentActions('TOURNAMENT_STATUS_REGISTRATION_OPEN')).toEqual({ hold: false, resume: false, cancel: true })
+    expect(tournamentActions('TOURNAMENT_STATUS_COMPLETED')).toEqual({ hold: false, resume: false, cancel: false })
+  })
+})
+
+describe('Fair Play recusal', () => {
+  it('finds the admin as the accused or a reporter', () => {
+    const c = { accused_id: 'a' }
+    expect(isParty('a', c)).toBe(true)
+    expect(isParty('b', c, [{ reporter_id: 'b' }])).toBe(true)
+    expect(isParty('c', c, [{ reporter_id: 'b' }])).toBe(false)
+    expect(isParty(undefined, c)).toBe(false)
   })
 })

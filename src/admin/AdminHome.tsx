@@ -73,7 +73,7 @@ export function AdminHome() {
             <h1>მთავარი</h1>
             <p>რიგები და ვადები ერთ ეკრანზე. მთვლელი შესაბამის სიაზე გადაგიყვანს.</p>
           </div>
-          <Link to="/admin/tournaments" className="ua-btn ua-btn--primary">ტურნირის შექმნა</Link>
+          <Link to="/admin/tournaments?create=1" className="ua-btn ua-btn--primary">ტურნირის შექმნა</Link>
         </div>
       </div>
 
