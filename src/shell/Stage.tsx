@@ -1,8 +1,8 @@
-import { useId, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { formatClock } from '../lib/chess'
 import { Avatar } from './Avatar'
-import { IconBack, type IconComponent } from './icons'
+import { IconBack, IconChevron, type IconComponent } from './icons'
 
 export type Seat = {
   handle?: string
@@ -14,6 +14,8 @@ export type Seat = {
   note?: ReactNode
   clock?: { ms: number; side: 'white' | 'black'; running: boolean }
   thinking?: boolean
+  /** A player card: the avatar and name open it as a popover instead of linking to the profile. */
+  card?: (close: () => void) => ReactNode
 }
 
 /**
@@ -30,26 +32,72 @@ export function Stage({ top, bottom, board, overlay, panel }: { top: Seat; botto
           {board}
           {overlay}
         </div>
-        <PlayerBar seat={bottom} />
+        <PlayerBar seat={bottom} below />
       </div>
       <aside className="st-panel-col">{panel}</aside>
     </div>
   )
 }
 
-function PlayerBar({ seat }: { seat: Seat }) {
+function PlayerBar({ seat, below = false }: { seat: Seat; below?: boolean }) {
   const name = seat.handle ?? seat.label ?? ''
   const low = !!seat.clock && seat.clock.ms < 20_000
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const popId = useId()
+  const card = seat.handle ? seat.card : undefined
+
+  useEffect(() => {
+    if (!open) return
+    const away = (e: MouseEvent) => {
+      // A modal opened from the card lives outside the bar; it closes the card itself.
+      const t = e.target as Element
+      if (!ref.current?.contains(t) && !t.closest?.('[aria-modal="true"]')) setOpen(false)
+    }
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', away)
+    window.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('mousedown', away)
+      window.removeEventListener('keydown', esc)
+    }
+  }, [open])
+
+  const who = (
+    <>
+      <span className="st-bar-name">
+        {card || !seat.handle || seat.link === false ? name : <Link to={`/player/${seat.handle}`}>{name}</Link>}
+        {card && <IconChevron size={14} className="st-bar-chev" />}
+        {seat.thinking && <span className="st-thinking" aria-hidden><i /><i /><i /></span>}
+      </span>
+      {seat.note && <span className="st-bar-note">{seat.note}</span>}
+    </>
+  )
   return (
-    <div className="st-bar">
-      <Avatar handle={seat.handle} size={40} className="st-bar-avatar" me={seat.me} />
-      <div className="st-bar-who">
-        <span className="st-bar-name">
-          {seat.handle && seat.link !== false ? <Link to={`/player/${seat.handle}`}>{name}</Link> : name}
-          {seat.thinking && <span className="st-thinking" aria-hidden><i /><i /><i /></span>}
-        </span>
-        {seat.note && <span className="st-bar-note">{seat.note}</span>}
-      </div>
+    <div className="st-bar" ref={ref}>
+      {card ? (
+        <button
+          type="button"
+          className="st-bar-hit"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-controls={open ? popId : undefined}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <Avatar handle={seat.handle} size={40} className="st-bar-avatar" me={seat.me} />
+          <span className="st-bar-who">{who}</span>
+        </button>
+      ) : (
+        <>
+          <Avatar handle={seat.handle} size={40} className="st-bar-avatar" me={seat.me} />
+          <div className="st-bar-who">{who}</div>
+        </>
+      )}
+      {card && open && (
+        <div id={popId} className={`st-bar-pop${below ? ' is-up' : ''}`} role="dialog" aria-label={name}>
+          {card(() => setOpen(false))}
+        </div>
+      )}
       {seat.clock && (
         <div
           className={`st-clock is-${seat.clock.side}${seat.clock.running ? ' is-running' : ''}${low ? ' is-low' : ''}`}

@@ -100,6 +100,73 @@ export const categories = [
   { key: 'OTHER', label: 'სხვა დარღვევა' },
 ] as const
 
+export type ReportCategory = (typeof categories)[number]['key']
+
+/**
+ * ReportTemplate is a ready-made report: the server's category and a
+ * sentence the reporter can add details to. "Other" has no sentence, so the
+ * reporter must write one.
+ */
+export type ReportTemplate = { key: string; category: ReportCategory; title: string; hint: string; text: string }
+
+export const reportTemplates: readonly ReportTemplate[] = [
+  {
+    key: 'engine',
+    category: 'CHEATING',
+    title: 'ძრავის გამოყენება',
+    hint: 'სვლები კომპიუტერის სიზუსტით',
+    text: 'მეტოქის სვლები ზედმეტად ზუსტი იყო და ჭადრაკის პროგრამის (ძრავის) სვლებს ჰგავდა.',
+  },
+  {
+    key: 'help',
+    category: 'CHEATING',
+    title: 'სხვისი დახმარება',
+    hint: 'სხვა კარნახობდა ან მის ნაცვლად თამაშობდა',
+    text: 'მგონია, რომ მეტოქეს პარტიის დროს სხვა ადამიანი ეხმარებოდა ან მის ნაცვლად თამაშობდა.',
+  },
+  {
+    key: 'notes',
+    category: 'CHEATING',
+    title: 'წიგნები და ჩანაწერები',
+    hint: 'სადებიუტო ბაზა, წიგნი, ჩანაწერები',
+    text: 'მგონია, რომ მეტოქე პარტიის დროს წიგნებს, ჩანაწერებს ან სადებიუტო ბაზას იყენებდა.',
+  },
+  {
+    key: 'collusion',
+    category: 'COLLUSION',
+    title: 'შეთანხმებული შედეგი',
+    hint: 'შედეგი წინასწარ იყო შეთანხმებული',
+    text: 'მგონია, რომ ამ პარტიის შედეგი წინასწარ იყო შეთანხმებული.',
+  },
+  {
+    key: 'sandbagging',
+    category: 'OTHER',
+    title: 'განზრახ წაგება',
+    hint: 'რეიტინგის ხელოვნურად დაწევა',
+    text: 'მგონია, რომ მეტოქემ განზრახ წააგო, რეიტინგის ხელოვნურად დასაწევად.',
+  },
+  {
+    key: 'stalling',
+    category: 'OTHER',
+    title: 'დროის გაწელვა',
+    hint: 'წაგებულ პოზიციაში საათის ამოწურვა',
+    text: 'მეტოქე წაგებულ პოზიციაში არ თამაშობდა და საათის ამოწურვას ელოდა.',
+  },
+  {
+    key: 'name',
+    category: 'OTHER',
+    title: 'შეურაცხმყოფელი სახელი',
+    hint: 'მომხმარებლის სახელი შეურაცხმყოფელია',
+    text: 'მეტოქის მომხმარებლის სახელი შეურაცხმყოფელია.',
+  },
+  { key: 'other', category: 'OTHER', title: 'სხვა', hint: 'აღწერე საკუთარი სიტყვებით', text: '' },
+]
+
+/** reportText is the description sent for a template: its sentence, then the reporter's details. */
+export function reportText(t: Pick<ReportTemplate, 'text'>, details: string): string {
+  return [t.text, details.trim()].filter(Boolean).join('\n\n')
+}
+
 export const categoryLabels: Record<string, string> = {
   REPORT_CATEGORY_CHEATING: 'დახმარება',
   REPORT_CATEGORY_COLLUSION: 'შეთანხმებული შედეგი',

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { errorCode } from '../../lib/gateway'
 import { categories } from '../../lib/labels'
 import { pieceUrl, usePieceSet } from '../../lib/pieces'
-import { form, fromRecord, headToHead, lastChange, opponents, placeText, poolName, POOLS, ratingOf, shortDate, streak, tourLine, type PoolId, type Tally } from '../../lib/profile'
+import { form, lastChange, opponents, placeText, poolName, POOLS, ratingOf, shortDate, streak, tourLine, type PoolId } from '../../lib/profile'
 import { unsupported, type GameRow } from '../../lib/reads'
 import { useSession } from '../../lib/session'
+import { useHeadToHead } from '../../lib/useHeadToHead'
 import { Avatar } from '../../shell/Avatar'
 import { IconBolt, IconMark, IconMedal, IconPodium } from '../../shell/icons'
 import { usePoolHistories } from './history'
@@ -168,48 +168,14 @@ function RecentOpponents({ games }: { games: GameRow[] }) {
   )
 }
 
-type H2H = { t: Tally; exact: boolean; byPool: { pool: PoolId; t: Tally }[]; last?: string }
-
 /**
- * HeadToHead is "Your games" against this player: Projections' exact record
- * between the two (player.head-to-head). A Gateway without that query gets
- * the count from the viewer's latest 100 games instead, and says so.
+ * HeadToHead is "Your games" against this player (useHeadToHead: the exact
+ * record, or the viewer's latest 100 games on an older Gateway).
  */
 function HeadToHead({ theirId, theirHandle }: { theirId: string; theirHandle: string }) {
-  const { me, gateway } = useSession()
+  const { me } = useSession()
   const { reader } = useProfile()
-  const [h, setH] = useState<H2H | null>(null)
-  useEffect(() => {
-    if (!me || !gateway) return
-    let live = true
-    const approximate = async (): Promise<H2H> => {
-      const first = await gateway.request({ type: 'player.games', player_id: me.account_id, limit: 50 })
-      if (errorCode(first)) return { t: { games: 0, wins: 0, draws: 0, losses: 0 }, exact: false, byPool: [] }
-      let page = first.payload as { games?: GameRow[]; next_cursor?: string }
-      let all = page.games ?? []
-      if (page.next_cursor) {
-        const r2 = await gateway.request({ type: 'player.games', player_id: me.account_id, limit: 50, cursor: page.next_cursor }).catch(() => null)
-        if (r2 && !errorCode(r2)) {
-          page = r2.payload as typeof page
-          all = [...all, ...(page.games ?? [])]
-        }
-      }
-      return { t: headToHead(all, theirId, theirHandle), exact: false, byPool: [] }
-    }
-    const exact = async (): Promise<H2H> => {
-      const r = await reader.headToHead!(me.account_id, theirId)
-      const byPool = (r.by_pool ?? [])
-        .filter((x) => (POOLS as readonly string[]).includes(x.pool ?? ''))
-        .map((x) => ({ pool: x.pool as PoolId, t: fromRecord(x) }))
-      return { t: fromRecord(r.record), exact: true, byPool, last: r.last_game_at }
-    }
-    void (reader.headToHead ? exact().catch((e) => (unsupported(e) ? approximate() : Promise.reject(e))) : approximate())
-      .then((v) => live && setH(v))
-      .catch(() => live && setH(null))
-    return () => {
-      live = false
-    }
-  }, [me, gateway, reader, theirId, theirHandle])
+  const h = useHeadToHead(reader, theirId, theirHandle)
   if (!me || !h || h.t.games === 0) return null
   const { t } = h
   return (
