@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Chessboard } from 'react-chessboard'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { boardLook } from '../lib/board'
+import { BoardView } from '../lib/Ground'
 import { commandEnvelope, errorCode, type Msg } from '../lib/gateway'
 import { byKey, DEFAULT_POOL, groups, poolKey, storedRated, storedRecent, storeRated, storeRecent, timeName, type Pool } from '../lib/pools'
 import { validPrefix } from '../lib/reads'
@@ -149,7 +148,7 @@ export function Lobby() {
     <Stage
       top={searching ? { label: 'მეტოქის ძებნა…', thinking: true, clock: { ms: shown.initial_ms, side: 'black', running: false } } : { label: 'მეტოქე', clock: { ms: shown.initial_ms, side: 'black', running: false } }}
       bottom={{ handle: me?.handle, note: myRating ? `${myRating.display_rating}` : undefined, clock: { ms: shown.initial_ms, side: 'white', running: false } }}
-      board={<Chessboard options={{ ...boardLook, id: 'lobby', position: START, allowDragging: false, showAnimations: false }} />}
+      board={<BoardView fen={START} animate={false} />}
       overlay={searching ? <SearchingOverlay pool={shown} rated={!!state.ticket!.pool.rated} waited={waited} /> : undefined}
       panel={
         <Panel tabs={tabs} footer={<RatingsFooter card={card} />}>

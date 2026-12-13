@@ -2,13 +2,17 @@
    variables as before (tokens.css, shell/shell.css); pieces from the
    chosen set (lib/cg.ts pieceCss). */
 
-.ujr-ground { position: relative; width: 100%; height: 100%; container-type: size; }
+/* Square by its width: a box shorter than that (Home's tiles) crops it. */
+.ujr-ground { position: relative; width: 100%; aspect-ratio: 1; container-type: inline-size; }
 .ujr-ground > .cg-wrap { width: 100%; height: 100%; }
 
 .ujr-ground cg-container {
   border-radius: var(--board-radius, var(--radius-md));
   box-shadow: var(--board-shadow, 0 0 0 1px var(--color-border));
 }
+
+/* Mini boards inside a card (Home) sit flush. */
+.ujr-ground.is-flat cg-container { border-radius: 0; box-shadow: none; }
 
 /* a8 (top left) is light in both orientations. */
 .ujr-ground cg-board {

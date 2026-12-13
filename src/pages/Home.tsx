@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Chessboard } from 'react-chessboard'
 import { Link, useNavigate } from 'react-router-dom'
-import { boardLook } from '../lib/board'
+import { BoardView } from '../lib/Ground'
 import { errorCode } from '../lib/gateway'
 import type { GameRecord } from '../lib/pgn'
 import { DEFAULT_POOL, poolKey, storedRated, storedRecent, timeName, type Pool } from '../lib/pools'
@@ -121,21 +120,8 @@ function Tile({ face, caption, action }: { face: ReactNode; caption: ReactNode; 
   )
 }
 
-function MiniBoard({ id, fen, flip }: { id: string; fen: string; flip?: boolean }) {
-  return (
-    <Chessboard
-      options={{
-        ...boardLook,
-        id,
-        position: fen,
-        boardOrientation: flip ? 'black' : 'white',
-        allowDragging: false,
-        showNotation: false,
-        showAnimations: false,
-        boardStyle: { ...boardLook.boardStyle, borderRadius: 0, boxShadow: 'none' },
-      }}
-    />
-  )
+function MiniBoard({ fen, flip }: { fen: string; flip?: boolean }) {
+  return <BoardView fen={fen} orientation={flip ? 'black' : 'white'} coordinates={false} animate={false} className="is-flat" />
 }
 
 function LastGameCard({ games }: { games: GameRow[] | null }) {
@@ -159,14 +145,14 @@ function LastGameCard({ games }: { games: GameRow[] | null }) {
   if (!last)
     return (
       <Tile
-        face={<MiniBoard id="home-last" fen={START} />}
+        face={<MiniBoard fen={START} />}
         caption={<><IconBolt size={28} /><span><b>პირველი პარტია</b><small>{games === null ? 'იტვირთება…' : 'დაფა მზადაა'}</small></span></>}
         action={<Link to="/play/online" className="sh-btn sh-btn-glass sh-btn-lg sh-btn-block">თამაში</Link>}
       />
     )
   return (
     <Tile
-      face={<MiniBoard id="home-last" fen={fen} flip={last.color === 'COLOR_BLACK'} />}
+      face={<MiniBoard fen={fen} flip={last.color === 'COLOR_BLACK'} />}
       caption={
         <>
           <Avatar handle={last.opponent?.handle} size={28} />
@@ -197,7 +183,7 @@ function TournamentCard() {
   const when = t?.starts_at ? new Date(t.starts_at).toLocaleString('ka-GE', { timeZone: 'Asia/Tbilisi', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''
   return (
     <Tile
-      face={<MiniBoard id="home-tournament" fen={ITALIAN} />}
+      face={<MiniBoard fen={ITALIAN} />}
       caption={
         <>
           <IconMedal size={28} />

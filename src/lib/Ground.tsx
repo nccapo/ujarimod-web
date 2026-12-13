@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Chessground } from '@lichess-org/chessground'
 import type { Api } from '@lichess-org/chessground/api'
 import type { Config } from '@lichess-org/chessground/config'
+import type { Color, Key } from '@lichess-org/chessground/types'
 import '@lichess-org/chessground/assets/chessground.base.css'
 import './ground.css'
-import { pieceCss } from './cg'
+import { checkOf, pieceCss } from './cg'
 import { usePieceSet } from './pieces'
 
 // Ground is the board: chessground (lichess, GPL-3.0) in a React shell.
@@ -57,4 +58,47 @@ export function Ground({ config, apiRef, className = '' }: { config: Config; api
       <div ref={el} />
     </div>
   )
+}
+
+/**
+ * BoardView is a board to look at: a position, the last move and a check,
+ * no moves. With draw the person can still draw arrows (game review).
+ */
+export function BoardView({
+  fen,
+  orientation = 'white',
+  lastMove,
+  coordinates = true,
+  animate = true,
+  draw = false,
+  className,
+}: {
+  fen: string
+  orientation?: Color
+  lastMove?: Key[]
+  coordinates?: boolean
+  animate?: boolean
+  draw?: boolean
+  className?: string
+}) {
+  const moved = lastMove?.join(',') ?? ''
+  const config = useMemo<Config>(
+    () => ({
+      fen,
+      orientation,
+      lastMove: moved ? (moved.split(',') as Key[]) : undefined,
+      check: checkOf(fen),
+      coordinates,
+      ranksPosition: 'left',
+      viewOnly: !draw,
+      animation: { enabled: animate, duration: 200 },
+      movable: { free: false, color: undefined },
+      premovable: { enabled: false },
+      draggable: { enabled: false },
+      selectable: { enabled: false },
+      drawable: { enabled: draw, visible: true },
+    }),
+    [fen, orientation, moved, coordinates, animate, draw],
+  )
+  return <Ground config={config} className={className} />
 }

@@ -1,5 +1,4 @@
-import { Chessboard } from 'react-chessboard'
-import { boardLook } from '../lib/board'
+import { BoardView } from '../lib/Ground'
 import { useGateway, useSession } from '../lib/session'
 import { playable } from '../lib/tournament'
 import { rating, useMyCard } from '../lib/useMyCard'
@@ -21,7 +20,7 @@ export function PlayHub() {
     <Stage
       top={{ label: 'მეტოქე' }}
       bottom={{ handle: me?.handle, note: blitz ? `${blitz.display_rating} · Blitz` : undefined }}
-      board={<Chessboard options={{ ...boardLook, id: 'hub', position: START, allowDragging: false, showAnimations: false }} />}
+      board={<BoardView fen={START} animate={false} />}
       panel={
         <Panel title="ითამაშე ჭადრაკი" icon={IconPlay}>
           <div className="ft-list">
