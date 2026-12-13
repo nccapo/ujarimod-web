@@ -1,0 +1,52 @@
+/* The chessground board in Ujarimod's look. Colours come from the same
+   variables as before (tokens.css, shell/shell.css); pieces from the
+   chosen set (lib/cg.ts pieceCss). */
+
+.ujr-ground { position: relative; width: 100%; height: 100%; container-type: size; }
+.ujr-ground > .cg-wrap { width: 100%; height: 100%; }
+
+.ujr-ground cg-container {
+  border-radius: var(--board-radius, var(--radius-md));
+  box-shadow: var(--board-shadow, 0 0 0 1px var(--color-border));
+}
+
+/* a8 (top left) is light in both orientations. */
+.ujr-ground cg-board {
+  border-radius: inherit;
+  background-color: var(--board-light);
+  background-image: repeating-conic-gradient(var(--board-dark) 0 25%, var(--board-light) 0 50%);
+  background-size: 25% 25%;
+}
+
+/* Square colours go in background-color, marks in background-image, so a
+   destination dot still shows on the last move's square. */
+.ujr-ground cg-board square.last-move { background-color: var(--board-moved, rgb(255 255 51 / 0.45)); }
+.ujr-ground cg-board square.selected { background-color: var(--board-selected, rgb(255 255 51 / 0.5)); }
+.ujr-ground cg-board square.current-premove { background-color: var(--board-premove, rgb(30 60 140 / 0.45)); }
+
+.ujr-ground cg-board square.move-dest { background-image: radial-gradient(circle, var(--board-dest, rgb(0 0 0 / 0.14)) 16%, transparent 17%); cursor: pointer; }
+.ujr-ground cg-board square.move-dest.oc { background-image: radial-gradient(circle, transparent 58%, var(--board-dest, rgb(0 0 0 / 0.14)) 60%); }
+.ujr-ground cg-board square.move-dest:hover { background-image: none; background-color: var(--board-dest-hover, rgb(0 0 0 / 0.1)); }
+.ujr-ground cg-board square.premove-dest { background-image: radial-gradient(circle, var(--board-premove-dest, rgb(30 60 140 / 0.3)) 16%, transparent 17%); }
+.ujr-ground cg-board square.premove-dest.oc { background-image: radial-gradient(circle, transparent 58%, var(--board-premove-dest, rgb(30 60 140 / 0.3)) 60%); }
+
+.ujr-ground cg-board square.check {
+  background-image: radial-gradient(ellipse at center, rgb(255 0 0) 0%, rgb(231 0 0) 25%, rgb(169 0 0 / 0) 89%, rgb(158 0 0 / 0) 100%);
+}
+
+/* Coordinates inside the board: ranks top-left of the first file,
+   files bottom-right of the first rank, in the other square's colour. */
+.ujr-ground .cg-wrap coords {
+  font-family: inherit;
+  font-weight: 700;
+  font-size: clamp(8px, 2.4cqw, 13px);
+  line-height: 1;
+  opacity: 1;
+  text-transform: none;
+}
+.ujr-ground .cg-wrap coords.ranks { left: 0; top: 0; width: 12.5%; height: 100%; align-items: flex-start; }
+.ujr-ground .cg-wrap coords.ranks coord { flex: 1 1 0; transform: none; padding: 0.3em 0 0 0.35em; }
+.ujr-ground .cg-wrap coords.files { left: 0; bottom: 0; width: 100%; height: 12.5%; align-items: flex-end; }
+.ujr-ground .cg-wrap coords.files coord { flex: 1 1 0; text-align: right; padding: 0 0.35em 0.3em 0; }
+.ujr-ground .cg-wrap coord.coord-light { color: var(--board-note-on-light, #52525B); }
+.ujr-ground .cg-wrap coord.coord-dark { color: var(--board-note-on-dark, #FFFFFF); }
