@@ -1,16 +1,17 @@
 /* The player shell in the Chessing look (design/game.html): warm near-black,
    cream text, one gold accent, rounded icon tiles, a sand-and-bronze board.
-   Noto Sans Georgian for Georgian, Inter for Latin, JetBrains Mono for
-   clocks and numbers. Dark is the default; the light look appears only when
+   BPG Banner Caps for all text, clocks and numbers included (styles.css
+   loads it; its digits are all one width). Noto Sans Georgian, Inter and
+   JetBrains Mono stay behind it for any character it lacks. Dark is the default; the light look appears only when
    the player picks "light" in Settings (data-theme="light"). Every colour
    below goes through these variables. */
 
 .shell {
   --sb-w: 232px;
-  --sh-font: 'Inter', 'Noto Sans Georgian', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --sh-ka: 'Noto Sans Georgian', 'Inter', system-ui, sans-serif;
-  --sh-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
-  --sh-display: 'Outfit', 'Inter', sans-serif;
+  --sh-font: 'BPG Banner Caps', 'Inter', 'Noto Sans Georgian', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sh-ka: 'BPG Banner Caps', 'Noto Sans Georgian', 'Inter', system-ui, sans-serif;
+  --sh-mono: 'BPG Banner Caps', 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --sh-display: 'BPG Banner Caps', 'Outfit', 'Inter', sans-serif;
   --sh-ease: cubic-bezier(.2, .8, .2, 1);
 
   --sh-page: #12100D;
@@ -130,10 +131,10 @@ html:has(.shell), html:has(.shell) body { background: #12100D; }
 [data-theme='light']:has(.shell), [data-theme='light']:has(.shell) body { background: #F4EEE3; }
 .shell .ka { font-family: var(--sh-ka); }
 
-/* ---------- Backdrop: one soft gold glow, nothing to look at ---------- */
+/* ---------- Backdrop: marble, dark or light with the theme ---------- */
 .sh-backdrop { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
-  background: radial-gradient(70% 55% at 78% -10%, rgb(226 179 94 / 0.07), transparent 70%); }
-[data-theme='light'] .sh-backdrop { background: radial-gradient(70% 55% at 78% -10%, rgb(201 146 54 / 0.1), transparent 70%); }
+  background: var(--sh-page) url('../assets/backdrop/marble-dark.jpg') center / cover no-repeat; }
+[data-theme='light'] .sh-backdrop { background-image: url('../assets/backdrop/marble-light.jpg'); }
 
 /* ---------- Layout ---------- */
 .sh-main { position: relative; z-index: 1; margin-left: var(--sb-w); min-height: 100vh; display: flex; flex-direction: column; }
@@ -205,10 +206,12 @@ html:has(.shell), html:has(.shell) body { background: #12100D; }
 @keyframes sh-pulse { 50% { opacity: 0.35; } }
 .sh-auth { display: flex; flex-direction: column; gap: 10px; }
 .sh-auth .sh-tools { grid-template-columns: 1fr; }
-.sh-settings { position: relative; }
-.sh-pop { position: absolute; z-index: 50; bottom: calc(100% + 10px); left: 0; width: 272px; padding: 16px; border-radius: 16px;
+/* The settings popover opens beside the sidebar, like the flyouts: it is
+   placed against .sh-sidebar-bottom (not the gear), whose right edge is the
+   sidebar's minus its 14px padding. */
+.sh-settings { position: static; }
+.sh-pop { position: absolute; z-index: 50; bottom: 0; left: calc(100% + 14px + 12px); width: 272px; padding: 16px; border-radius: 16px;
   background: var(--sh-card); border: 1px solid var(--sh-line-2); box-shadow: var(--sh-pop-shadow); animation: sh-fly-in .18s var(--sh-ease); }
-.sh-tools > :last-child .sh-pop { left: auto; right: 0; }
 .sh-pop-label { margin-bottom: 8px; font: 700 12.5px var(--sh-ka); color: var(--sh-text-3); }
 .sh-seg { display: flex; padding: 4px; gap: 4px; border-radius: 12px; background: var(--sh-raise); }
 .shell .sh-seg button { flex: 1; height: 32px; padding: 0 6px; border: 0; border-radius: 9px; background: transparent; color: var(--sh-text-3); font: 700 12.5px var(--sh-ka); cursor: pointer; transition: color .2s, background-color .2s; }
@@ -237,7 +240,7 @@ html:has(.shell), html:has(.shell) body { background: #12100D; }
   .shell .sh-search { justify-content: center; padding: 0; }
   .sh-tools { grid-template-columns: 1fr; }
   .shell .sh-search-form { position: absolute; left: calc(100% + 12px); bottom: 0; width: 240px; z-index: 50; background: var(--sh-card); }
-  .sh-pop, .sh-tools > :last-child .sh-pop { left: calc(100% + 12px); right: auto; bottom: 0; }
+  .sh-pop { left: calc(100% + 10px + 12px); }
   .sh-auth .sh-btn { padding: 0; font-size: 0; }
   .sh-auth .sh-btn::before { content: '→'; font-size: 18px; }
 }
@@ -251,6 +254,7 @@ html:has(.shell), html:has(.shell) body { background: #12100D; }
   .shell .sh-sidebar.is-drawer { transform: none; box-shadow: var(--sh-shadow); overflow-y: auto; }
   .sh-scrim { display: block; position: fixed; inset: 0; z-index: 29; background: rgb(11 9 7 / 0.55); animation: sh-fade .2s; }
   .sh-fly { display: none !important; }
+  .sh-pop { left: 0; right: 0; bottom: calc(100% + 10px); width: auto; }
   .sh-drawer-sub { display: flex; flex-direction: column; padding: 2px 0 6px 56px; }
   .shell .sh-drawer-sublink { padding: 7px 0; color: var(--sh-text-2); font: 600 14px var(--sh-ka); }
   .sh-main { margin-left: 0; }

@@ -1,6 +1,6 @@
 /**
- * Backdrop is the shell's fixed background: the warm page colour with one
- * soft gold glow in the top corner (shell.css). It sits behind everything
+ * Backdrop is the shell's fixed background: a marble slab (dark or light
+ * with the theme, shell.css). It sits behind everything
  * and ignores the pointer.
  */
 export function Backdrop() {
