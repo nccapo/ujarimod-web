@@ -84,6 +84,35 @@ proto-registry first (the service CIs check out its default branch), then
 Rating (migration 0004), Projections (migration 0003), one run of
 `rating rating-republish`, Tournament, and the Gateway last.
 
+### Web integration (done, 2026-12-13)
+
+The profile uses every read above, through `Reader` (`src/lib/reads.ts`):
+the socket when signed in, the public routes when signed out.
+
+| # | Where it shows |
+|---|---|
+| 1 | Overview rating cards: one point per Tbilisi day. Stats tab chart: 30 days, 90 days, 1 year or everything, with an axis, dates and a hover tooltip; the Stats overview draws all three pools. |
+| 2 | Each game row: "name (rating before the game)". Rating cards and the Stats header: the newest game's change. Games tab footer: rating after the game and its change. |
+| 3 | Games tab board thumbnails. An empty `final_fen` still falls back to `game.record`, signed in only. |
+| 4 | Games tab filters: pool, result, colour and type (rated, casual, tournament), plus `?opponent=`. They live in the URL, and the count is `total`. |
+| 5 | Stats tab: the results for all games, White and Black. |
+| 6 | Overview "best rating" badge; Stats ranks row "highest". |
+| 7 | Stats ranks row: rank and percentile ("—" until the rating is ESTABLISHED). |
+| 8 | Awards tab, signed out too. |
+| 9 | Overview "Tournaments", and the Awards tab's full tournament history with paging. |
+| 10 | Overview "Your games": the exact record, by pool, and a link to the Games tab filtered to those games. |
+
+**Older Gateways.** A Gateway older than these PRs answers `UNKNOWN_TYPE`
+on the socket and 404 on the public routes. The page detects this with
+`unsupported()` and falls back to what it did before:
+
+- the results trend in place of the rating chart;
+- head-to-head counted from the viewer's last 100 games;
+- Ranking awards in place of the tournament history;
+- filters and results counted from the loaded games, with the count saying so.
+
+So the web can ship before or after the backend rollout.
+
 ### Not done yet (follow-ups from the 2026-12-13 session)
 
 **Waiting for an owner decision**

@@ -400,3 +400,60 @@
   .pf-wdl-tabs { width: 100%; }
   .shell .pf-wdl-tab { flex: 1; padding: 12px 8px; }
 }
+
+/* ---------- Rating changes, ratings in game rows (2026-12-13 backend) ---------- */
+.pf-rc-line { display: flex; align-items: baseline; gap: 6px; }
+.pf-delta { display: inline-flex; align-items: center; gap: 1px; font-size: 12px; line-height: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pf-delta svg { flex: none; }
+.pf-delta.is-up { color: var(--pf-win); }
+.pf-delta.is-down { color: var(--pf-loss); }
+.pf-delta.is-flat { color: var(--sh-text-3); }
+.pf-delta.is-big { font-size: 15px; }
+.pf-delta.is-big svg { width: 14px; height: 14px; }
+.pf-player-rating { flex: none; color: var(--sh-text-2); font-size: 14px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.pf-gb-rating { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- Stats: rating chart ---------- */
+.pf-ranges { display: flex; justify-content: flex-end; gap: 4px; margin: -4px 0 8px; }
+.shell .pf-range { height: 28px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; color: var(--sh-text-3); font: 600 12px/16px var(--sh-font); cursor: pointer; }
+.shell .pf-range:hover { background: var(--sh-raise); color: var(--sh-ink); }
+.shell .pf-range.is-active { background: var(--pf-line-soft); color: var(--sh-ink); }
+.pf-chart.has-axes { padding: 0; }
+.pf-chart-box { position: relative; height: 214px; padding: 0 44px 24px 0; }
+.pf-chart-svg { display: block; width: 100%; height: 100%; overflow: visible; touch-action: pan-y; cursor: crosshair; }
+.pf-chart-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.pf-chart-cursor { stroke: var(--sh-text-3); stroke-width: 1; stroke-dasharray: 3 3; }
+.pf-chart-ticks { position: absolute; top: 0; right: 0; bottom: 24px; width: 40px; pointer-events: none; }
+.pf-chart-ticks span { position: absolute; right: 0; translate: 0 -50%; color: var(--sh-text-3); font-size: 11px; line-height: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pf-chart-dates { position: absolute; left: 0; right: 44px; bottom: 0; display: flex; justify-content: space-between; color: var(--sh-text-3); font-size: 11px; line-height: 16px; font-weight: 600; }
+.pf-chart-tip { position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: center; padding: 4px 8px; border-radius: 5px; background: var(--sh-fly); box-shadow: 0 4px 12px rgb(0 0 0 / 0.35);
+  translate: -50% calc(-100% - 10px); pointer-events: none; white-space: nowrap; }
+.pf-chart-tip b { font-size: 15px; line-height: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pf-chart-tip span { color: var(--sh-text-2); font-size: 11px; line-height: 14px; }
+.pf-chart-legend { position: static; display: flex; justify-content: center; gap: 16px; margin-top: 8px; }
+.pf-chart.has-axes:has(.pf-chart-legend) { height: auto; }
+.pf-chart-legend span { display: inline-flex; align-items: center; gap: 6px; color: var(--sh-text-2); font-size: 12px; font-weight: 600; }
+.pf-chart-legend i { width: 10px; height: 3px; border-radius: 2px; }
+.pf-type-status { padding: 2px 6px; border-radius: 3px; background: var(--pf-line-soft); color: var(--sh-text-2); font-size: 11px; line-height: 14px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; }
+
+/* ---------- Games: filters ---------- */
+.pf-archive-filters { flex-wrap: wrap; }
+.shell .pf-dropdown.is-set select { color: var(--sh-ink); background-color: var(--pf-line-soft); }
+.shell .pf-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 14px; background: var(--pf-line-strong); color: var(--sh-ink);
+  font: 600 13px/16px var(--sh-font); cursor: pointer; }
+.shell .pf-chip:hover { background: var(--sh-raise); }
+.pf-chip span { color: var(--sh-text-3); font-size: 16px; }
+
+/* ---------- Head to head ---------- */
+.pf-h2h-wdl { margin: 0; padding: 0 12px 8px; color: var(--sh-text-3); font-size: 12px; font-weight: 600; text-align: center; }
+.pf-h2h-wdl .is-win { color: var(--pf-win); }
+.pf-h2h-wdl .is-loss { color: var(--pf-loss); }
+.pf-h2h-pools { display: flex; justify-content: center; gap: 14px; padding: 0 12px 8px; color: var(--sh-text-2); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pf-h2h-pools span { display: inline-flex; align-items: center; gap: 4px; }
+
+@media (max-width: 760px) {
+  .pf-ranges { justify-content: center; }
+  .pf-chart-box { padding-right: 36px; }
+  .pf-chart-ticks { width: 32px; }
+  .pf-chart-dates { right: 36px; }
+}
