@@ -334,6 +334,46 @@ html:has(.shell), html:has(.shell) body { background: #12100D; }
 .shell .st-bar-name a:hover { color: var(--sh-gold); }
 .st-bar-rating { font: 500 13px var(--sh-mono); color: var(--sh-text-3); }
 .st-bar-note { display: flex; align-items: center; gap: 8px; min-height: 18px; font: 13px var(--sh-ka); color: var(--sh-text-3); }
+/* An opponent's bar: avatar and name open the player card. */
+.st-bar { position: relative; }
+.shell .st-bar-hit { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; height: auto; margin: -4px; padding: 4px 10px 4px 4px; border: 0; border-radius: 14px;
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color .15s; }
+.shell .st-bar-hit:hover, .shell .st-bar-hit[aria-expanded='true'] { background: rgb(250 249 245 / 0.06); }
+.shell .st-bar-hit:focus-visible { outline: 2px solid var(--sh-gold); outline-offset: 2px; }
+.shell .st-bar-hit:hover .st-bar-name { color: var(--sh-gold); }
+.st-bar-chev { flex: none; color: var(--sh-text-3); transition: transform .15s; }
+.st-bar-hit[aria-expanded='true'] .st-bar-chev { transform: rotate(180deg); }
+.st-bar-pop { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; width: 300px; max-width: calc(100vw - 24px); padding: 16px; border-radius: 18px;
+  background: var(--sh-card); border: 1px solid var(--sh-line-2); box-shadow: var(--sh-pop-shadow); animation: st-pop .18s var(--sh-ease); }
+.st-bar-pop.is-up { top: auto; bottom: calc(100% + 6px); }
+
+.pc { display: flex; flex-direction: column; gap: 14px; }
+.pc-head { display: flex; align-items: center; gap: 12px; }
+.pc-avatar.sh-avatar { border-radius: 14px; }
+.pc-who { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pc-name { overflow: hidden; color: var(--sh-ink); font: 800 19px/1.2 var(--sh-ka); white-space: nowrap; text-overflow: ellipsis; }
+.shell .pc-link { color: var(--sh-gold); font: 700 13px var(--sh-ka); text-decoration: none; }
+.shell .pc-link:hover { color: var(--sh-gold-hover); }
+.pc-ratings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.pc-rating { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border-radius: 12px; background: var(--sh-raise); color: var(--sh-text-3); }
+.pc-rating-pool { font: 600 11px var(--sh-ka); }
+.pc-rating b { color: var(--sh-ink); font: 800 15px var(--sh-mono); }
+.pc-h2h { padding: 12px; border-radius: 14px; background: var(--sh-raise); text-align: center; }
+.pc-h2h-label { margin-bottom: 4px; color: var(--sh-text-3); font: 700 12px var(--sh-ka); }
+.pc-h2h-score { display: flex; align-items: baseline; justify-content: center; gap: 12px; color: var(--sh-text-2); font: 900 30px/1.1 var(--sh-mono); }
+.pc-h2h-score i { font-style: normal; color: var(--sh-faint); }
+.pc-h2h-score .is-ahead { color: var(--sh-gold); }
+.pc-h2h-score.is-loading { color: var(--sh-faint); }
+.pc-h2h-sides { display: flex; justify-content: center; gap: 40px; margin-top: 2px; color: var(--sh-text-3); font: 600 11.5px var(--sh-ka); }
+.pc-h2h-sides span { max-width: 100px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pc-h2h-wdl { margin: 8px 0 0; color: var(--sh-text-3); font: 12.5px var(--sh-ka); }
+.pc-h2h-wdl .is-win { color: var(--sh-win); }
+.pc-h2h-wdl .is-loss { color: var(--sh-loss); }
+.pc-h2h-note, .pc-h2h-none { margin: 4px 0 0; color: var(--sh-text-3); font: 12px var(--sh-ka); }
+.shell .pc-report { height: 42px; color: var(--sh-loss); }
+.shell .pc-report:hover:not(:disabled) { background: rgb(232 115 94 / 0.1); color: var(--sh-loss); }
+.shell .pc-report:disabled { color: var(--sh-faint); box-shadow: inset 0 0 0 1px var(--sh-line); }
+.pc-blocked { margin: -6px 0 0; color: var(--sh-text-3); font: 12px/1.4 var(--sh-ka); text-align: center; }
 .st-captured { display: inline-flex; align-items: center; gap: 8px; }
 .st-captured > span { font-size: 19px; line-height: 16px; letter-spacing: -0.1em; }
 .st-captured .is-black-pieces { color: #16130E; text-shadow: 0 0 1px #CFC6B6, 0 0 1px #CFC6B6, 0 0 1px #CFC6B6; }
@@ -520,7 +560,6 @@ html:has(.shell), html:has(.shell) body { background: #12100D; }
 .shell .gm-tool:hover { background: var(--sh-tile-2); color: var(--sh-ink); }
 .shell .gm-link { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--sh-text-3); font: 600 13px var(--sh-ka); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .shell .gm-link:hover { background: none; color: var(--sh-gold); }
-.gm-report { padding: 14px; border-radius: 14px; background: var(--sh-raise); }
 
 /* ---------- Home ---------- */
 .hm { display: flex; flex-direction: column; gap: 18px; }

@@ -16,7 +16,9 @@ import { useGateway, useSession } from '../lib/session'
 import { terminations } from '../lib/labels'
 import { seat as tournamentSeat, type Assignment } from '../lib/tournament'
 import { paused, PausedText } from '../lib/incident'
-import { ReportForm } from './FairPlay'
+import type { Card } from '../lib/reads'
+import { PlayerCard } from '../shell/PlayerCard'
+import { ReportDialog } from './FairPlay'
 
 type Seat = { color: Color | ''; opponent: string; tournament?: string }
 type Summary = { outcome: string; termination: string; opponent?: { player_id?: string }; finished_at?: string }
@@ -49,7 +51,8 @@ export function Game() {
   const [received, setReceived] = useState(Date.now())
   const [now, setNow] = useState(Date.now())
   const [seat, setSeat] = useState<Seat>(() => seatOf(id))
-  const [opponent, setOpponent] = useState('')
+  // The opponent's card: undefined while it loads, null if it could not be read.
+  const [opponentCard, setOpponentCard] = useState<Card | null | undefined>(undefined)
   const [preview, setPreview] = useState<string | null>(null) // optimistic FEN while a move is in flight
   const [error, setError] = useState('')
   const [myOffer, setMyOffer] = useState('')
@@ -115,10 +118,10 @@ export function Game() {
 
   useEffect(() => {
     if (!seat.opponent) return
-    void gw.request({ type: 'player.get', player_id: seat.opponent }).then((r) => {
-      const p = (r.payload as { card?: { player?: { handle?: string } } }).card?.player
-      if (p?.handle) setOpponent(p.handle)
-    })
+    void gw.request({ type: 'player.get', player_id: seat.opponent }).then(
+      (r) => setOpponentCard(errorCode(r) ? null : ((r.payload as { card?: Card } | undefined)?.card ?? null)),
+      () => setOpponentCard(null),
+    )
   }, [gw, seat.opponent])
 
   useEffect(() => {
@@ -134,6 +137,8 @@ export function Game() {
   }, [resigning])
 
   const finished = snap?.status === 'GAME_STATUS_FINISHED' || snap?.status === 'GAME_STATUS_ABORTED'
+  const opponent = opponentCard?.player?.handle ?? ''
+  const opponentId = seat.opponent || summary?.opponent?.player_id || ''
 
   // The result comes from the read model, which follows the game shortly.
   useEffect(() => {
@@ -172,6 +177,7 @@ export function Game() {
   }
 
   const myColor = seat.color
+  const closeReport = useCallback(() => setReporting(false), [])
   const myTurn = !!snap && snap.status === 'GAME_STATUS_ACTIVE' && snap.side_to_move === myColor
 
   // tryMove pre-checks a move with chess.js (only to stop an obviously
@@ -291,8 +297,22 @@ export function Game() {
       </span>
     ) : c === 'COLOR_WHITE' ? 'თეთრები' : 'შავები'
   }
+  // Fair Play takes a report only about a finished game (not an aborted one).
+  const canReport = snap.status === 'GAME_STATUS_FINISHED' && !!opponentId
+  const blockedNote = snap.status === 'GAME_STATUS_ABORTED' ? 'გაუქმებულ პარტიაზე საჩივარი არ შეიტანება.' : 'საჩივარს პარტიის დასრულების შემდეგ შეიტან.'
+  const opponentCardOf = (close: () => void) => (
+    <PlayerCard
+      playerId={opponentId}
+      handle={opponent}
+      card={opponentCard}
+      blockedNote={blockedNote}
+      onClose={close}
+      onReport={canReport ? () => (close(), setReporting(true)) : undefined}
+    />
+  )
   const barOf = (c: Color) => ({
     handle: c === myColor ? me?.handle : opponent || undefined,
+    card: myColor && c !== myColor && opponentId ? opponentCardOf : undefined,
     me: c === myColor,
     label: c === myColor ? me?.handle : 'მეტოქე',
     note: taken(c),
@@ -310,6 +330,7 @@ export function Game() {
   return (
     <>
       {paused(snap) && <div className="sh-banner is-warning" role="status">{PausedText}</div>}
+      {reporting && canReport && <ReportDialog gameId={id} accusedId={opponentId} handle={opponent || undefined} onClose={closeReport} />}
       <Stage
         top={barOf(top)}
         bottom={barOf(bottom)}
@@ -371,15 +392,7 @@ export function Game() {
                     <Link className="sh-btn sh-btn-glass sh-btn-block" to={`/game/${id}/moves`}><IconHistory size={20} /> სვლები და PGN</Link>
                   )}
                   <Link className="sh-btn sh-btn-glass sh-btn-block" to="/leaderboard"><IconPodium size={22} /> რეიტინგების ცხრილი</Link>
-                  {snap.status === 'GAME_STATUS_FINISHED' && (seat.opponent || summary?.opponent?.player_id) && (
-                    reporting ? (
-                      <div className="gm-report">
-                        <ReportForm gameId={id} accusedId={seat.opponent || summary!.opponent!.player_id!} onClose={() => setReporting(false)} />
-                      </div>
-                    ) : (
-                      <button type="button" className="gm-link" onClick={() => setReporting(true)}>საჩივარი მეტოქეზე</button>
-                    )
-                  )}
+                  {canReport && <button type="button" className="gm-link" onClick={() => setReporting(true)}>საჩივარი მეტოქეზე</button>}
                 </>
               ) : running ? (
                 <>

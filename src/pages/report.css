@@ -1,0 +1,52 @@
+/* The report form (templates, details, send) and its modal. The form also
+   sits inline in the profile's report dropdown, so it carries no frame of
+   its own: the dialog adds it. */
+
+.rp { display: flex; flex-direction: column; gap: 12px; margin: 0; text-align: left; }
+.rp-title { margin: 0; padding-right: 32px; color: var(--sh-ink); font: 800 20px/1.25 var(--sh-ka); }
+.rp-title b { color: var(--sh-gold); }
+.rp-note { margin: 0; color: var(--sh-text-3); font: 12.5px/1.45 var(--sh-ka); }
+
+.rp-templates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.shell .rp-template { position: relative; display: flex; flex-direction: column; gap: 3px; min-height: 62px; padding: 10px 12px; border-radius: 12px; cursor: pointer;
+  background: var(--sh-raise); box-shadow: inset 0 0 0 1px var(--sh-line-2); transition: background-color .15s, box-shadow .15s; }
+.shell .rp-template:hover { background: var(--sh-tile); }
+.shell .rp-template.is-picked { background: var(--sh-gold-soft); box-shadow: inset 0 0 0 1.5px var(--sh-gold); }
+.shell .rp-template:has(input:focus-visible) { outline: 2px solid var(--sh-gold); outline-offset: 2px; }
+.rp-template input { position: absolute; opacity: 0; pointer-events: none; }
+.rp-template-title { color: var(--sh-ink); font: 700 14px/1.25 var(--sh-ka); }
+.rp-template-hint { color: var(--sh-text-3); font: 12px/1.3 var(--sh-ka); }
+
+.rp-preview { margin: 0; padding: 10px 12px; border-left: 3px solid var(--sh-gold); border-radius: 0 10px 10px 0; background: var(--sh-raise);
+  color: var(--sh-text-2); font: 13px/1.45 var(--sh-ka); }
+.rp-field { display: flex; flex-direction: column; gap: 6px; color: var(--sh-text-2); font: 700 13px var(--sh-ka); }
+.shell .rp-field textarea { width: 100%; min-height: 76px; resize: vertical; font: 14px/1.45 var(--sh-ka); }
+.rp-count { margin-top: -6px; color: var(--sh-faint); font: 11.5px var(--sh-ka); }
+.rp-count.is-over { color: var(--sh-loss); }
+.rp .pn-error { margin: 0; }
+
+.rp-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.shell .rp-actions .sh-btn { height: 42px; min-width: 112px; }
+.shell .rp .sh-btn-danger:disabled { background: var(--sh-tile); color: var(--sh-faint); box-shadow: none; }
+
+.rp-done { align-items: center; text-align: center; padding: 8px 0 0; }
+.rp-done .rp-title { padding: 0; }
+.rp-done .rp-actions { justify-content: center; }
+.rp-done-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: var(--sh-gold-soft); color: var(--sh-gold); }
+
+.rp-scrim { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgb(11 9 7 / 0.62);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); animation: sh-fade .18s; }
+.rp-dialog { position: relative; width: min(520px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 22px; border-radius: 20px;
+  background: var(--sh-card); border: 1px solid var(--sh-line-2); box-shadow: var(--sh-shadow); animation: st-pop .22s var(--sh-ease); }
+.shell .rp-close { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 10px;
+  background: transparent; color: var(--sh-text-3); cursor: pointer; }
+.shell .rp-close:hover { background: var(--sh-raise); color: var(--sh-ink); }
+
+/* The profile's dropdown is narrow: one template per row. */
+.pf-report .rp-templates { grid-template-columns: 1fr; }
+
+@media (max-width: 480px) {
+  .rp-templates { grid-template-columns: 1fr; }
+  .rp-dialog { padding: 18px 16px; }
+}
+.rp-dialog:focus { outline: none; }
