@@ -19,6 +19,7 @@ import { paused, PausedText } from '../lib/incident'
 import type { Card } from '../lib/reads'
 import { PlayerCard } from '../shell/PlayerCard'
 import { ReportDialog } from './FairPlay'
+import { GameAnalysis } from './Analysis'
 
 type Seat = { color: Color | ''; opponent: string; tournament?: string }
 type Summary = { outcome: string; termination: string; opponent?: { player_id?: string }; finished_at?: string }
@@ -63,6 +64,8 @@ export function Game() {
   const [closedResult, setClosedResult] = useState(false)
   const [moved, setMoved] = useState<Key[]>([])
   const [promoting, setPromoting] = useState<{ from: string; to: string } | null>(null)
+  // ანალიზი turns this finished game's board into the analysis board, here.
+  const [analysing, setAnalysing] = useState(false)
   const snapRef = useRef<Snapshot | null>(null)
   const apiRef = useRef<Api | null>(null)
 
@@ -327,6 +330,10 @@ export function Game() {
     <Link className="sh-btn sh-btn-primary sh-btn-lg sh-btn-block" to="/play/online">ახალი პარტია</Link>
   )
 
+  // The result card stays closed when the player comes back from analysis.
+  if (analysing && snap.status === 'GAME_STATUS_FINISHED')
+    return <GameAnalysis id={id} onBack={() => { setClosedResult(true); setAnalysing(false) }} />
+
   return (
     <>
       {paused(snap) && <div className="sh-banner is-warning" role="status">{PausedText}</div>}
@@ -354,7 +361,7 @@ export function Game() {
                 <div className="st-result-body">
                   {again}
                   {snap.status === 'GAME_STATUS_FINISHED' && (
-                    <Link className="sh-btn sh-btn-glass sh-btn-block" to={`/game/${id}/analysis`}>ანალიზი</Link>
+                    <button type="button" className="sh-btn sh-btn-glass sh-btn-block" onClick={() => setAnalysing(true)}><IconAnalysis size={20} /> ანალიზი</button>
                   )}
                 </div>
               </div>
@@ -390,7 +397,7 @@ export function Game() {
                   {again}
                   {snap.status === 'GAME_STATUS_FINISHED' && (
                     <div className="gm-row">
-                      <Link className="sh-btn sh-btn-glass" to={`/game/${id}/analysis`}><IconAnalysis size={20} /> ანალიზი</Link>
+                      <button type="button" className="sh-btn sh-btn-glass" onClick={() => setAnalysing(true)}><IconAnalysis size={20} /> ანალიზი</button>
                       <Link className="sh-btn sh-btn-glass" to={`/game/${id}/moves`}><IconHistory size={20} /> სვლები და PGN</Link>
                     </div>
                   )}

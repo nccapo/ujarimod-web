@@ -10,12 +10,12 @@ import { castleTarget, checkOf, destsOf, isPromotion, turnOf, type PromotionRole
 import { EngineController, type EngineState, type Limits, type Update, type WorkerLike } from '../lib/engine/controller'
 import { formatScore, pvSan, whiteShare, type Score } from '../lib/engine/uci'
 import { Ground } from '../lib/Ground'
-import { pgnFileName, pgnHeaders, pgnResult, wrap } from '../lib/pgn'
+import { pgnFileName, pgnHeaders, pgnResult, wrap, type GameRecord } from '../lib/pgn'
 import { useHandles } from '../lib/players'
 import { PromotionPicker } from '../lib/PromotionPicker'
 import { useGameRecord } from '../lib/record'
 import { useGateway, useSession } from '../lib/session'
-import { IconDownload, IconEngine, IconFirst, IconFlip, IconHistory, IconLast, IconNext, IconPlay, IconPrev, IconStop, IconTrash } from '../shell/icons'
+import { IconDownload, IconFirst, IconFlip, IconHistory, IconLast, IconNext, IconPlay, IconPrev, IconStop, IconTrash } from '../shell/icons'
 import { Panel, Stage } from '../shell/Stage'
 import './analysis.css'
 
@@ -57,12 +57,35 @@ function ending(fen: string): { text: string; label: string; share: number } | n
   return null
 }
 
+/** Analysis is the /game/:id/analysis page. */
 export function Analysis() {
   const { id = '' } = useParams()
+  return <GameAnalysis id={id} />
+}
+
+/**
+ * GameAnalysis loads a finished game and opens it on the analysis board.
+ * The game page shows it in place when the player presses ანალიზი;
+ * onBack returns there.
+ */
+export function GameAnalysis({ id, onBack }: { id: string; onBack?: () => void }) {
+  const gw = useGateway()
+  const { rec, error } = useGameRecord(gw, id)
+  if (error) return <p className="error">{error}</p>
+  if (!rec) return <p className="muted sh-loading">იტვირთება…</p>
+  return <AnalysisBoard rec={rec} onBack={onBack} />
+}
+
+/**
+ * AnalysisBoard is the research workspace for one finished game. Opening
+ * it is the player's request for the engine (browser-analysis §6), so
+ * Stockfish starts at once.
+ */
+export function AnalysisBoard({ rec, onBack }: { rec: GameRecord; onBack?: () => void }) {
+  const id = rec.game_id
   const gw = useGateway()
   const { me } = useSession()
-  const { rec, error } = useGameRecord(gw, id)
-  const handles = useHandles(gw, rec ? [rec.white_player_id, rec.black_player_id] : [])
+  const handles = useHandles(gw, [rec.white_player_id, rec.black_player_id])
 
   const [tree, setTree] = useState<Tree | null>(null)
   const [cur, setCur] = useState(ROOT)
@@ -82,15 +105,32 @@ export function Analysis() {
 
   // The copy: once per loaded game, opened at the last move.
   useEffect(() => {
-    if (!rec) return
     const t = fromGame(rec.moves ?? [])
     setTree(t)
     setCur(lineEnd(t, ROOT))
     setResults(new Map())
   }, [rec])
 
-  // Leaving the page stops the engine and frees the worker (§5).
-  useEffect(() => () => ctl.current?.dispose(), [])
+  // The engine starts with the board and stops with it: leaving frees the
+  // worker (§5). One controller per mount, so React's dev double-mount
+  // leaves no worker behind.
+  useEffect(() => {
+    if (!supported()) return
+    const c: EngineController = new EngineController({
+      create: () => new Worker(ENGINE_URL) as unknown as WorkerLike,
+      onState: (s) => ctl.current === c && setState(s),
+      onUpdate: (u) => ctl.current === c && setResults((m) => new Map(m).set(u.key, u)),
+      hashMb: 16,
+    })
+    ctl.current = c
+    setEngineOn(true)
+    void c.start()
+    return () => {
+      ctl.current = null
+      c.dispose()
+      setEngineOn(false)
+    }
+  }, [])
 
   // A hidden tab stops searching; it picks up again when seen (§6).
   useEffect(() => {
@@ -117,18 +157,9 @@ export function Analysis() {
     c.analyse({ key, moves: movesTo(t, cur), turn: turnOf(t.nodes[cur].fen) === 'white' ? 'w' : 'b', multipv: MULTIPV, limits: modes[mode].limits })
   }, [key, cur, mode, engineOn, visible, paused, over, done])
 
-  const startEngine = () => {
-    if (!ctl.current) {
-      ctl.current = new EngineController({
-        create: () => new Worker(ENGINE_URL) as unknown as WorkerLike,
-        onState: setState,
-        onUpdate: (u) => setResults((m) => new Map(m).set(u.key, u)),
-        hashMb: 16,
-      })
-    }
-    setEngineOn(true)
+  const retry = () => {
     setPaused(false)
-    void ctl.current.start()
+    void ctl.current?.start()
   }
 
   // Moves on the board make or reuse a branch; the game's moves stay.
@@ -207,8 +238,7 @@ export function Analysis() {
     [fen, orientation, turn, over, dests, best, node?.uci],
   )
 
-  if (error) return <p className="error">{error}</p>
-  if (!rec || !tree || !node) return <p className="muted">იტვირთება…</p>
+  if (!tree || !node) return <p className="muted sh-loading">იტვირთება…</p>
 
   const white = handles.get(rec.white_player_id) ?? 'თეთრი'
   const black = handles.get(rec.black_player_id) ?? 'შავი'
@@ -278,6 +308,7 @@ export function Analysis() {
       panel={
         <Panel
           title="ანალიზი"
+          onBack={onBack}
           chips={
             <>
               <span className="sh-chip">{pgnResult[rec.result ?? ''] ?? '*'}</span>
@@ -293,7 +324,6 @@ export function Analysis() {
         >
           <div className="an">
             <EnginePanel
-              on={engineOn}
               state={state}
               mode={mode}
               paused={paused}
@@ -302,7 +332,7 @@ export function Analysis() {
               fen={fen}
               scoreLabel={scoreLabel}
               share={share}
-              onStart={startEngine}
+              onRetry={retry}
               onMode={setMode}
               onPause={() => setPaused((p) => !p)}
               onPlay={playUci}
@@ -326,7 +356,7 @@ export function Analysis() {
                 <button type="button" className="sh-btn sh-btn-glass" onClick={removeHere}><IconTrash size={18} /> აქედან წაშლა</button>
               )}
               <button type="button" className="sh-btn sh-btn-glass" onClick={download}><IconDownload size={18} /> PGN ვარიაციებით</button>
-              <Link className="sh-btn sh-btn-glass" to={`/game/${id}/moves`}><IconHistory size={18} /> პარტია</Link>
+              {!onBack && <Link className="sh-btn sh-btn-glass" to={`/game/${id}/moves`}><IconHistory size={18} /> პარტია</Link>}
             </div>
           </div>
         </Panel>
@@ -336,7 +366,6 @@ export function Analysis() {
 }
 
 function EnginePanel({
-  on,
   state,
   mode,
   paused,
@@ -345,12 +374,11 @@ function EnginePanel({
   fen,
   scoreLabel,
   share,
-  onStart,
+  onRetry,
   onMode,
   onPause,
   onPlay,
 }: {
-  on: boolean
   state: EngineState
   mode: Mode
   paused: boolean
@@ -359,7 +387,7 @@ function EnginePanel({
   fen: string
   scoreLabel: string
   share: number
-  onStart: () => void
+  onRetry: () => void
   onMode: (m: Mode) => void
   onPause: () => void
   onPlay: (uci: string) => void
@@ -367,20 +395,9 @@ function EnginePanel({
   if (!supported()) {
     return <p className="an-box an-muted">ამ ბრაუზერში ძრავი ვერ ეშვება. დაფა და ვარიაციები მაინც მუშაობს.</p>
   }
-  if (!on) {
-    return (
-      <div className="an-box">
-        <button type="button" className="sh-btn sh-btn-primary sh-btn-block" onClick={onStart}>
-          <IconEngine size={20} /> ძრავის ჩართვა
-        </button>
-        <p className="an-muted">{ENGINE_NAME} ჩაიტვირთება შენს მოწყობილობაზე (დაახლ. 1,9 მბ) და მხოლოდ შენთან იმუშავებს.</p>
-      </div>
-    )
-  }
-
   let status: ReactNode
   if (state === 'error') status = 'ძრავი ვერ ჩაიტვირთა.'
-  else if (state === 'loading') status = 'ძრავი იტვირთება…'
+  else if (state === 'loading' || state === 'idle') status = 'ძრავი იტვირთება…'
   else if (over) status = over
   else if (paused) status = 'შეჩერებულია'
   else if (!result) status = 'ითვლის…'
@@ -398,7 +415,7 @@ function EnginePanel({
           <span className="an-status" role="status" aria-live="polite">{status}</span>
         </div>
         {state === 'error' ? (
-          <button type="button" className="sh-btn sh-btn-glass an-small" onClick={onStart}>თავიდან ცდა</button>
+          <button type="button" className="sh-btn sh-btn-glass an-small" onClick={onRetry}>თავიდან ცდა</button>
         ) : (
           <button type="button" className="sh-btn sh-btn-glass an-small" onClick={onPause} disabled={!!over} aria-pressed={paused}>
             {paused ? <><IconPlay size={16} /> გაგრძელება</> : <><IconStop size={16} /> შეჩერება</>}
