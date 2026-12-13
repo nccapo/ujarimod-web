@@ -55,6 +55,81 @@ empty (OPEN-V03 / OPEN-P02).
 | 24 | Puzzles, daily streak, Daily pool | new | P3 |
 | 25 | Profile views | Projections | P3 |
 
+
+## Status: #1–#10 built (2026-12-13)
+
+Built on the `profile-backend` branch of proto-registry, Rating,
+Projections, Tournament and Gateway (one pull request each). Where the
+as-built contract differs from the proposal below, **the table wins**.
+
+| # | As built |
+|---|---|
+| 1 | Socket `rating.history { player_id, rating_pool, since?, limit≤500, bucket? }`; `GET /public/v1/players/{handle}/ratings/{pool}/history?since=&limit=&bucket=day`. Reply `{ points: [{ at, rating, deviation, display_rating, status, game_id, games }], has_more }`, oldest first; `limit` keeps the newest points. `bucket=DAY` keeps the last game of each Asia/Tbilisi day. `games` is the player's count of rated games in the pool after that point. HTTP `since` takes a date (Tbilisi midnight) or RFC 3339. |
+| 2 | `GameSummary.rating` and `opponent_rating`, each `{ display_rating, display_delta }` (fields 13, 14), unset for casual games. Older games: run `rating rating-republish` once (it replays every calculation as `rating.updated` with `republished=true`; Projections stores them). |
+| 3 | `GameSummary.final_fen` (field 15). Only games finished after the Projections deploy (and the 168h stream window) have it; **older games stay empty**: keep the `game.record` fallback in `BoardThumb` for an empty `final_fen`. A backfill needs a Game decision (see below). |
+| 4 | `player.games` and `/public/v1/players/{handle}/games` take `rating_pool`, `outcome` (WIN/DRAW/LOSS), `color` (WHITE/BLACK), `origin_type` (FRIENDLY/TOURNAMENT), `rated` (bool), `tournament_id`, `opponent_id`, and reply `total`. Pool = time control category; casual games have one too. |
+| 5 | Card `records: [{ pool, color, games, wins, draws, losses }]`: pool UNSPECIFIED = all games, color UNSPECIFIED = both; only cells with games. Streaks, average ply and terminations are not built. |
+| 6 | `Rating.peak_display_rating` and `peak_at` (the first game that reached the peak), on the card's ratings too. |
+| 7 | Card `pool_ranks: [{ pool, rank, ranked_players, percentile }]`, only for ESTABLISHED ratings. `percentile` = share of established players at or below, one decimal (100 for the top). |
+| 8 | `GET /public/v1/players/{handle}/ranking?include_history=true`, the same body as `ranking.player`. |
+| 9 | Socket `tournament.player-history { player_id, limit≤50, cursor }`; `GET /public/v1/players/{handle}/tournaments?cursor=&limit=`. Reply `{ tournaments: [{ tournament_id, name, category, status, time_control, rounds, starts_at, completed_at, entry_status, after_round, final, place, place_to, points_half, games_played, players }], next_cursor }`, newest start first. Withdrawn, disqualified and cancelled entries are included; `place` is 0 until a round closes. |
+| 10 | Socket `player.head-to-head { player_id, opponent_id }` → `{ record, by_pool, last_game_at }`. Socket only: the card is about the viewer. |
+
+A block between the viewer and the player (Q31/Q40) hides the player on the
+socket: history and tournaments answer empty and head-to-head a zero record,
+as for a player who never played.
+
+Built on the `profile-backend` branches; merge order and rollout:
+proto-registry first (the service CIs check out its default branch), then
+Rating (migration 0004), Projections (migration 0003), one run of
+`rating rating-republish`, Tournament, and the Gateway last.
+
+### Not done yet (follow-ups from the 2026-12-13 session)
+
+**Waiting for an owner decision**
+
+- **#11 presence and ongoing game:** OPEN-I02/V04, and spectating is
+  deferred (P04), so `game_id` of a live game cannot be shown yet.
+- **#12 joined date, #14 country, #15 bio, #16 profile edit:** the OPEN-I02
+  public allowlist is "handle, ratings, games, title badge"; each new public
+  field needs the owner to extend it (Identity owns the data).
+- **#13 avatar:** needs object storage and a moderation decision.
+- **#17 direct challenge:** OPEN-M03 is explicitly deferred ("the Gateway
+  accepts no such command").
+- **#20 Fair Play status on the profile:** what Fair Play may make public is
+  undecided.
+- **#18, #19, #21–#25:** new services or P3 product areas; not started.
+- **`final_fen` for games older than the Projections deploy:**
+  `game.record` answers only `caller_service = gateway` with a PLAYER actor.
+  Either Game lets Projections read it (and the NATS user of Projections may
+  request `ujr.query.game.record.v1`), or Game gets a republish command for
+  its finished games, like `rating rating-republish`. Until then the web keeps
+  the `game.record` fallback for an empty `final_fen`.
+
+**Left to do, no decision needed**
+
+- The Bible (`ujarimod/docs`, Georgian and `docs/en`) does not describe the
+  new queries and fields yet: `rating-ranking.md` (history, peak, republish),
+  `read-projections.md` (game ratings, final position, filters, records,
+  pool ranks, head to head), `gateway-client.md` (the new socket types and
+  public routes) and Tournament's player history.
+- #5's optional extras (streaks, average ply, wins by termination) are not
+  built.
+
+**Found on the way, not caused by this work**
+
+- The dev database `ujr_tournament_test` is broken: `schema_migrations` says
+  version 6 but `tournament.organizer_blocks` (0005) is missing. The tests
+  ran on a new `ujr_tournament_profile_test`.
+- Integration tests that fake a service on the shared dev NATS race the real
+  services when those run locally (e.g. Tournament's
+  `TestHoldResumeAndCancelOnHold` fails because the real Game answers). Run
+  them against a separate `nats-server -js` or stop the services first.
+- `golangci-lint run --build-tags=integration` reports two old findings:
+  De Morgan in Tournament's `challenger_integration_test.go:100`, and an
+  unchecked `resp.Body.Close` in the Gateway's
+  `readmodels_integration_test.go:132`. `make lint` is clean.
+
 ---
 
 ## 1. Rating history query: P1
