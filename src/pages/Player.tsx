@@ -61,7 +61,7 @@ export function Player() {
   }, [reader, handle])
 
   useEffect(() => {
-    if (card && hash === '#ranking') document.getElementById('ranking')?.scrollIntoView()
+    if (card && (hash === '#ranking' || hash === '#games')) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [card, hash])
 
   const more = async () => {
@@ -110,7 +110,7 @@ export function Player() {
         </div>
       </div>
 
-      <h2>ბოლო პარტიები</h2>
+      <h2 id="games">ბოლო პარტიები</h2>
       {games.length === 0 ? (
         <p className="muted">ჯერ პარტია არ არის.</p>
       ) : (

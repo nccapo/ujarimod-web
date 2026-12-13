@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ThemeSwitch } from '../components/ThemeSwitch'
+import { pieceCredit } from '../lib/pieces'
 
 // Rules, privacy and terms pages (launch-scope OPEN-W03). Every text here
 // is a DRAFT built from docs/sporting-rules.md (v0.2, 2026-10-30) and
@@ -189,7 +189,7 @@ export function Footer() {
       <Link to="/privacy">კონფიდენციალურობა</Link>
       <Link to="/terms">მომსახურების პირობები</Link>
       <span className="muted small">{DRAFT}</span>
-      <ThemeSwitch />
+      <span className="muted small">{pieceCredit}</span>
     </footer>
   )
 }

@@ -125,7 +125,7 @@ function Shell({ children, counts }: { children: ReactNode; counts: Counts }) {
           <div className="ua-sidebar-foot">
             <span>დრო: Asia/Tbilisi</span>
             <span className="ua-num">{tbilisi(clock)}</span>
-            <Link to="/play" className="ua-muted">← მოთამაშის გვერდი</Link>
+            <Link to="/home" className="ua-muted">← მოთამაშის გვერდი</Link>
           </div>
         </aside>
         <div className="ua-body">
