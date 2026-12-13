@@ -14,7 +14,12 @@ import { AdminIncidents, AdminTournaments } from './admin/AdminPages'
 import { FairPlayCase, FairPlayCases } from './admin/FairPlay'
 import { Verifications } from './admin/Verifications'
 import { MyReports } from './pages/FairPlay'
-import { Leaderboard, Player } from './pages/Player'
+import { Leaderboard } from './pages/Player'
+import { Profile } from './pages/profile/Profile'
+import { Overview } from './pages/profile/Overview'
+import { GamesTab } from './pages/profile/GamesTab'
+import { StatsTab } from './pages/profile/StatsTab'
+import { AwardsTab } from './pages/profile/AwardsTab'
 import { TournamentGameBanner, TournamentPage, Tournaments } from './pages/Tournaments'
 import { useSession } from './lib/session'
 import { Verification } from './pages/Verification'
@@ -83,7 +88,13 @@ export function App() {
           <Route path="/play/online" element={<Private><Lobby /></Private>} />
           <Route path="/game/:id" element={<Private><Game /></Private>} />
           <Route path="/game/:id/moves" element={<Private><GameRecord /></Private>} />
-          <Route path="/player/:handle" element={<Player />} />
+          <Route path="/player/:handle" element={<Profile />}>
+            <Route index element={<Overview />} />
+            <Route path="games" element={<GamesTab />} />
+            <Route path="stats" element={<StatsTab />} />
+            <Route path="stats/:pool" element={<StatsTab />} />
+            <Route path="awards" element={<AwardsTab />} />
+          </Route>
           <Route path="/players" element={<PlayerSearch />} />
           <Route path="/ranking" element={<Ranking />} />
           <Route path="/rules" element={<Rules />} />

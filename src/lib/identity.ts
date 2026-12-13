@@ -13,6 +13,10 @@ export type Me = {
   roles?: string[]
   /** Roles the account holds that need a new login with TOTP. */
   roles_pending?: string[]
+  /** Verified FIDE title (GM, IM, …), "" when none. */
+  title?: string
+  /** When the account was created (only the owner sees it). */
+  created_at?: string
 }
 
 export type Tokens = { account_id: string; access_token: string; expires_in: number }

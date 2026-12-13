@@ -7,7 +7,15 @@ import { errorCode, type Gateway } from './gateway'
 import type { Freshness } from './freshness'
 
 export type PlayerRef = { player_id: string; handle: string; display_name?: string }
-export type Rating = { pool: string; status: string; display_rating: number; games?: number }
+export type Rating = {
+  pool: string
+  status: string
+  display_rating: number
+  games?: number
+  /** Glicko-2 rating deviation (RD). */
+  deviation?: number
+  last_played_at?: string
+}
 export type RankingRow = {
   rank: number
   player: PlayerRef
@@ -28,11 +36,18 @@ export type Card = {
 export type GameRow = {
   game_id: string
   color: string
-  opponent?: { handle?: string }
+  opponent?: { player_id?: string; handle?: string }
   outcome: string
+  /** GAME_RESULT_WHITE_WIN, … */
+  result?: string
   termination: string
-  time_control?: { initial_ms?: string; increment_ms?: string }
+  time_control?: { category?: string; initial_ms?: string; increment_ms?: string }
+  /** ORIGIN_TYPE_FRIENDLY or ORIGIN_TYPE_TOURNAMENT. */
+  origin_type?: string
+  tournament_id?: string
   rated?: boolean
+  /** Half-moves played. */
+  ply?: number | string
   finished_at?: string
 }
 
@@ -49,7 +64,8 @@ export class ReadError extends Error {
 
 export type Reader = {
   card(handle: string): Promise<CardPage>
-  games(card: Card, cursor?: string): Promise<GamesPage>
+  /** games pages the player's finished games, newest first (limit 1–50, default 20). */
+  games(card: Card, cursor?: string, limit?: number): Promise<GamesPage>
   search(prefix: string): Promise<PlayerRef[]>
   ranking(cursor?: string, limit?: number): Promise<RankingPage>
 }
@@ -64,8 +80,8 @@ export function socketReader(gw: Gateway): Reader {
   }
   return {
     card: (handle) => ask<CardPage>({ type: 'player.get', handle }),
-    games: (card, cursor) =>
-      ask<GamesPage>({ type: 'player.games', player_id: card.player.player_id, limit: 20, ...(cursor ? { cursor } : {}) }).then((p) => ({ ...p, games: p.games ?? [] })),
+    games: (card, cursor, limit = 20) =>
+      ask<GamesPage>({ type: 'player.games', player_id: card.player.player_id, limit, ...(cursor ? { cursor } : {}) }).then((p) => ({ ...p, games: p.games ?? [] })),
     search: (prefix) => ask<{ players?: PlayerRef[] }>({ type: 'player.search', prefix }).then((p) => p.players ?? []),
     ranking: (cursor, limit = 50) =>
       ask<RankingPage>({ type: 'ranking.get', limit, ...(cursor ? { cursor } : {}) }).then((p) => ({ ...p, rows: p.rows ?? [] })),
@@ -90,8 +106,8 @@ async function get<T>(path: string, params: Record<string, string | undefined> =
 /** publicReader reads without signing in. */
 export const publicReader: Reader = {
   card: (handle) => get<CardPage>(`players/${encodeURIComponent(handle)}`),
-  games: (card, cursor) =>
-    get<GamesPage>(`players/${encodeURIComponent(card.player.handle)}/games`, { cursor }).then((p) => ({ ...p, games: p.games ?? [] })),
+  games: (card, cursor, limit) =>
+    get<GamesPage>(`players/${encodeURIComponent(card.player.handle)}/games`, { cursor, limit: limit ? String(limit) : undefined }).then((p) => ({ ...p, games: p.games ?? [] })),
   search: (prefix) => get<{ players?: PlayerRef[] }>('players', { prefix }).then((p) => p.players ?? []),
   ranking: (cursor, limit = 50) => get<RankingPage>('ranking', { cursor, limit: String(limit) }).then((p) => ({ ...p, rows: p.rows ?? [] })),
 }

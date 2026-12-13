@@ -98,7 +98,7 @@ export function Home() {
         <section className="sh-section hm-history">
           <div className="sh-section-head">
             <h2 className="sh-h2">ბოლო პარტიები</h2>
-            {me && <Link to={`/player/${me.handle}#games`} className="sh-head-link">ყველა</Link>}
+            {me && <Link to={`/player/${me.handle}/games`} className="sh-head-link">ყველა</Link>}
           </div>
           {games === null ? <p className="pn-muted">იტვირთება…</p> : <GameList games={games} empty="ჯერ არცერთი პარტია — „თამაშის დაწყება“ ერთ წამში გიპოვის მეტოქეს." />}
         </section>
