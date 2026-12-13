@@ -81,10 +81,14 @@ export function ReportForm({ gameId, accusedId, onClose }: { gameId: string; acc
 type GameRow = { game_id: string; opponent?: { player_id?: string; handle?: string }; finished_at?: string; outcome?: string }
 
 /** ReportPlayer is the player page's report entry: pick a recent game against them. */
-export function ReportPlayer({ playerId }: { playerId: string }) {
+export function ReportPlayer({ playerId, startOpen = false, onClose }: { playerId: string; startOpen?: boolean; onClose?: () => void }) {
   const gw = useGateway()
   const { me } = useSession()
-  const [open, setOpen] = useState(false)
+  const [open, setOpenState] = useState(startOpen)
+  const setOpen = (v: boolean) => {
+    setOpenState(v)
+    if (!v) onClose?.()
+  }
   const [games, setGames] = useState<GameRow[] | null>(null)
   const [game, setGame] = useState('')
 
