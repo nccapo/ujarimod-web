@@ -1,14 +1,16 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { formatClock } from '../lib/chess'
 import { Avatar } from './Avatar'
-import type { IconComponent } from './icons'
+import { IconBack, type IconComponent } from './icons'
 
 export type Seat = {
   handle?: string
   /** Shown instead of the handle (e.g. "მეტოქე" while searching). */
   label?: string
   link?: boolean
+  /** The signed-in player's own seat: a gold avatar. */
+  me?: boolean
   note?: ReactNode
   clock?: { ms: number; side: 'white' | 'black'; running: boolean }
   thinking?: boolean
@@ -40,7 +42,7 @@ function PlayerBar({ seat }: { seat: Seat }) {
   const low = !!seat.clock && seat.clock.ms < 20_000
   return (
     <div className="st-bar">
-      <Avatar handle={seat.handle} size={40} className="st-bar-avatar" />
+      <Avatar handle={seat.handle} size={40} className="st-bar-avatar" me={seat.me} />
       <div className="st-bar-who">
         <span className="st-bar-name">
           {seat.handle && seat.link !== false ? <Link to={`/player/${seat.handle}`}>{name}</Link> : name}
@@ -62,10 +64,11 @@ function PlayerBar({ seat }: { seat: Seat }) {
   )
 }
 
-/** Panel is the right-hand panel: a title header or tabs, then its body. */
-export function Panel({ title, icon: Icon, tabs, footer, children, onBack }: {
+/** Panel is the right-hand panel: a title with the gold swoosh (and
+ *  optional chips under it) or tabs, then its body. */
+export function Panel({ title, chips, tabs, footer, children, onBack }: {
   title?: string
-  icon?: IconComponent
+  chips?: ReactNode
   tabs?: ReactNode
   footer?: ReactNode
   children: ReactNode
@@ -77,13 +80,18 @@ export function Panel({ title, icon: Icon, tabs, footer, children, onBack }: {
         <div className="pn-tabs" role="tablist">{tabs}</div>
       ) : (
         <header className="pn-head">
-          {onBack && (
-            <button type="button" className="pn-back" onClick={onBack} aria-label="უკან">
-              <svg viewBox="0 0 48 48" width="22" height="22" aria-hidden><path d="M30 10 16 24l14 14" stroke="currentColor" strokeWidth="5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            </button>
-          )}
-          {Icon && <Icon size={40} />}
-          <h1 className="pn-title">{title}</h1>
+          <div className="pn-head-row">
+            {onBack && (
+              <button type="button" className="pn-back" onClick={onBack} aria-label="უკან">
+                <IconBack size={20} />
+              </button>
+            )}
+            <h1 className="pn-title">
+              {title}
+              <Swoosh />
+            </h1>
+          </div>
+          {chips && <div className="sh-chips">{chips}</div>}
         </header>
       )}
       <div className="pn-body">{children}</div>
@@ -103,7 +111,7 @@ export function Feature({ to, onClick, icon: Icon, title, sub, badge }: {
 }) {
   const inner = (
     <>
-      <Icon size={48} className="ft-icon" />
+      <span className="sh-tile"><Icon size={24} /></span>
       <span className="ft-text">
         <span className="ft-title">{title}{badge}</span>
         <span className="ft-sub">{sub}</span>
@@ -114,5 +122,22 @@ export function Feature({ to, onClick, icon: Icon, title, sub, badge }: {
     <Link to={to} className="ft">{inner}</Link>
   ) : (
     <button type="button" className="ft" onClick={onClick}>{inner}</button>
+  )
+}
+
+/** Swoosh is the gold brush stroke under a page or panel title. */
+export function Swoosh({ className = 'pn-swoosh' }: { className?: string }) {
+  const id = useId().replace(/:/g, '')
+  return (
+    <svg className={className} viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden focusable="false">
+      <defs>
+        <linearGradient id={id} x1="0" x2="1">
+          <stop offset="0" stopColor="#B8862E" />
+          <stop offset=".5" stopColor="#E2B35E" />
+          <stop offset="1" stopColor="#C99236" />
+        </linearGradient>
+      </defs>
+      <path d="M2 8C60 1 140 1 198 6" stroke={`url(#${id})`} strokeWidth="4" fill="none" strokeLinecap="round" />
+    </svg>
   )
 }

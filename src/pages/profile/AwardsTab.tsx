@@ -63,7 +63,7 @@ export function AwardsTab() {
     <div className="pf-layout">
       <div className="pf-col-main">
         <section className="pf-section">
-          <SectionHead title="Ujarimod Ranking" extra={row ? <span className="pf-sh-right">#{row.rank}</span> : undefined} />
+          <SectionHead title="Chessing Ranking" extra={row ? <span className="pf-sh-right">#{row.rank}</span> : undefined} />
           <div className="pf-points">
             <Points label="სულ" value={s.points} big />
             <Points label="Grand Slam" value={s.grand_slam_points} />
@@ -137,7 +137,7 @@ export function AwardsTab() {
           </ul>
         </section>
         <p className="pf-side-note is-left">
-          ქულები ითვლება Ujarimod-ის წესებით: <Link to="/ranking">Ranking-ის ცხრილი</Link> · <Link to="/rules">წესები</Link>
+          ქულები ითვლება Chessing-ის წესებით: <Link to="/ranking">Ranking-ის ცხრილი</Link> · <Link to="/rules">წესები</Link>
         </p>
       </aside>
     </div>

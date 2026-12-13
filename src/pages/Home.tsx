@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Chessboard } from 'react-chessboard'
 import { Link, useNavigate } from 'react-router-dom'
-import { boardLook } from '../lib/board'
+import { BoardView } from '../lib/Ground'
 import { errorCode } from '../lib/gateway'
 import type { GameRecord } from '../lib/pgn'
 import { DEFAULT_POOL, poolKey, storedRated, storedRecent, timeName, type Pool } from '../lib/pools'
@@ -44,11 +43,11 @@ export function Home() {
     <div className="hm">
       <header className="hm-top">
         <Link to={`/player/${me?.handle}`} className="hm-me">
-          <Avatar handle={me?.handle} size={32} />
+          <Avatar handle={me?.handle} size={44} me />
           <span>{me?.handle}</span>
         </Link>
         <div className="hm-badge" title="შენი Blitz რეიტინგი">
-          <IconBolt size={30} />
+          <IconBolt size={22} />
           <span>{blitz ? blitz.display_rating : '—'}</span>
           <small>Blitz</small>
         </div>
@@ -56,7 +55,7 @@ export function Home() {
 
       {waiting && (
         <Link to={`/game/${waiting.game_id}`} className="hm-waiting">
-          <IconMedal size={28} />
+          <IconMedal size={24} />
           <span><b>შენი სატურნირო პარტია გელოდება</b> — {waiting.round}-ე ტური</span>
           <span className="sh-btn sh-btn-primary">დაფაზე გადასვლა</span>
         </Link>
@@ -121,21 +120,8 @@ function Tile({ face, caption, action }: { face: ReactNode; caption: ReactNode; 
   )
 }
 
-function MiniBoard({ id, fen, flip }: { id: string; fen: string; flip?: boolean }) {
-  return (
-    <Chessboard
-      options={{
-        ...boardLook,
-        id,
-        position: fen,
-        boardOrientation: flip ? 'black' : 'white',
-        allowDragging: false,
-        showNotation: false,
-        showAnimations: false,
-        boardStyle: { ...boardLook.boardStyle, borderRadius: 0, boxShadow: 'none' },
-      }}
-    />
-  )
+function MiniBoard({ fen, flip }: { fen: string; flip?: boolean }) {
+  return <BoardView fen={fen} orientation={flip ? 'black' : 'white'} coordinates={false} animate={false} className="is-flat" />
 }
 
 function LastGameCard({ games }: { games: GameRow[] | null }) {
@@ -159,14 +145,14 @@ function LastGameCard({ games }: { games: GameRow[] | null }) {
   if (!last)
     return (
       <Tile
-        face={<MiniBoard id="home-last" fen={START} />}
+        face={<MiniBoard fen={START} />}
         caption={<><IconBolt size={28} /><span><b>პირველი პარტია</b><small>{games === null ? 'იტვირთება…' : 'დაფა მზადაა'}</small></span></>}
         action={<Link to="/play/online" className="sh-btn sh-btn-glass sh-btn-lg sh-btn-block">თამაში</Link>}
       />
     )
   return (
     <Tile
-      face={<MiniBoard id="home-last" fen={fen} flip={last.color === 'COLOR_BLACK'} />}
+      face={<MiniBoard fen={fen} flip={last.color === 'COLOR_BLACK'} />}
       caption={
         <>
           <Avatar handle={last.opponent?.handle} size={28} />
@@ -197,7 +183,7 @@ function TournamentCard() {
   const when = t?.starts_at ? new Date(t.starts_at).toLocaleString('ka-GE', { timeZone: 'Asia/Tbilisi', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''
   return (
     <Tile
-      face={<MiniBoard id="home-tournament" fen={ITALIAN} />}
+      face={<MiniBoard fen={ITALIAN} />}
       caption={
         <>
           <IconMedal size={28} />
@@ -251,7 +237,7 @@ function NumbersCard({ card }: { card: ReturnType<typeof useMyCard> }) {
         <>
           <IconBars size={28} />
           <span>
-            <b>{card?.ranking ? `Ranking #${card.ranking.rank}` : 'Ujarimod Ranking'}</b>
+            <b>{card?.ranking ? `Ranking #${card.ranking.rank}` : 'Chessing Ranking'}</b>
             <small>{card?.ranking ? `${card.ranking.points ?? 0} ქულა` : 'ქულები ტურნირებიდან მოდის'}</small>
           </span>
         </>
@@ -273,7 +259,7 @@ function RankingLeaders({ myLine }: { myLine?: RankingRow }) {
   return (
     <section className="sh-section hm-leaders">
       <div className="sh-section-head">
-        <h2 className="sh-h2">Ujarimod Ranking</h2>
+        <h2 className="sh-h2">Chessing Ranking</h2>
         <Link to="/ranking" className="sh-head-link">ცხრილი</Link>
       </div>
       {rows === null ? (

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Chessboard } from 'react-chessboard'
-import { boardLook } from '../lib/board'
 import { Link, useParams } from 'react-router-dom'
+import { lastMove } from '../lib/cg'
 import { poolLabel } from '../lib/chess'
+import { BoardView } from '../lib/Ground'
 import { errorCode } from '../lib/gateway'
 import { date, results, terminations } from '../lib/labels'
 import { pgnFileName, pgnResult, toPGN, type GameRecord as Record } from '../lib/pgn'
@@ -66,6 +66,8 @@ export function GameRecord() {
   const black = handles.get(rec.black_player_id) ?? 'შავი'
   // The local replay may stop early; the end is always the server's FEN.
   const fen = ply >= last && rec.final_fen ? rec.final_fen : (fens[Math.min(ply, fens.length - 1)] ?? rec.final_fen)
+  // The move that led here, for the highlight (none if the replay stopped early).
+  const prev = ply > 0 && ply - 1 < fens.length ? fens[ply - 1] : null
   const mine = me?.account_id === rec.black_player_id ? 'black' : 'white'
   const names = { white, black, site: location.origin }
 
@@ -84,7 +86,7 @@ export function GameRecord() {
       <div className="board-col">
         <div className="player"><span>{mine === 'white' ? '♚' : '♔'} {mine === 'white' ? <Link to={`/player/${black}`}>{black}</Link> : <Link to={`/player/${white}`}>{white}</Link>}</span></div>
         <div className="board">
-          <Chessboard options={{ ...boardLook, id: `record-${id}`, position: fen, boardOrientation: mine, allowDragging: false }} />
+          <BoardView fen={fen} orientation={mine} lastMove={lastMove(prev, fen)} draw />
         </div>
         <div className="player"><span>{mine === 'white' ? '♔' : '♚'} {mine === 'white' ? <Link to={`/player/${white}`}>{white}</Link> : <Link to={`/player/${black}`}>{black}</Link>}</span></div>
         <div className="row nav-moves">

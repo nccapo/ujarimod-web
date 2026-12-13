@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pieceCodes, pieceRender, pieceSets, pieceUrl, readPieceSet } from './pieces'
+import { pieceCodes, pieceSets, pieceUrl, readPieceSet } from './pieces'
 
 describe('piece set', () => {
   it('reads only a known stored set', () => {
@@ -12,8 +12,5 @@ describe('piece set', () => {
     for (const { key } of pieceSets) {
       for (const code of pieceCodes) expect(pieceUrl(key, code), `${key}/${code}`).toBeTruthy()
     }
-  })
-  it('renders every piece code the board asks for', () => {
-    expect(Object.keys(pieceRender).sort()).toEqual([...pieceCodes].sort())
   })
 })

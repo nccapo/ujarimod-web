@@ -73,7 +73,7 @@ export function Ranking() {
 
   return (
     <div className="ranking">
-      <h1>Ujarimod Ranking</h1>
+      <h1>Chessing Ranking</h1>
       <p className="muted small">
         ქულები ტურნირების საბოლოო ცხრილებიდან. თანაბარი ქულისას რიგს წყვეტს Grand Slam-ის, Masters-ისა და Open 100-ის ქულები, შემდეგ Friendly პარტიების რაოდენობა.{' '}
         <Link to="/rules#ranking">წესები</Link>

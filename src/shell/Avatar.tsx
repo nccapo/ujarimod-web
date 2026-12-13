@@ -1,18 +1,19 @@
 import { IconSilhouette } from './icons'
 
 // Players have no uploaded picture yet: an avatar is the handle's first
-// letter on a colour picked from the handle, so a player always looks the
-// same everywhere. No handle (unknown opponent) shows a silhouette.
+// letter on a rounded tile whose warm colour is picked from the handle, so
+// a player always looks the same everywhere. The signed-in player's own
+// avatar is gold. No handle (unknown opponent) shows a silhouette.
 
 const palette = [
-  ['#7FA650', '#4E7837'],
-  ['#5A9BD5', '#2F6AA3'],
-  ['#E08A3C', '#A9561B'],
-  ['#B57EDC', '#7A4AA6'],
-  ['#E05D5D', '#A53434'],
-  ['#3FB7A6', '#21796D'],
-  ['#D9B44A', '#9C7A1B'],
-  ['#8C9AAD', '#556273'],
+  ['#4A3B28', '#E9C98F'],
+  ['#3B4630', '#C9DDA8'],
+  ['#4B3330', '#EDB9A9'],
+  ['#2F3F45', '#B5D3DD'],
+  ['#45374A', '#D9C2E2'],
+  ['#4A4127', '#E8D79A'],
+  ['#3A3631', '#D8CFC0'],
+  ['#4A3424', '#E6B98F'],
 ]
 
 export function hue(handle: string): string[] {
@@ -21,13 +22,13 @@ export function hue(handle: string): string[] {
   return palette[h % palette.length]
 }
 
-export function Avatar({ handle, size = 32, className = '' }: { handle?: string; size?: number; className?: string }) {
+export function Avatar({ handle, size = 32, className = '', me = false }: { handle?: string; size?: number; className?: string; me?: boolean }) {
   if (!handle) return <IconSilhouette size={size} className={`sh-avatar ${className}`} />
-  const [a, b] = hue(handle)
+  const [bg, ink] = me ? ['var(--sh-gold, #E2B35E)', 'var(--sh-on-gold, #16130E)'] : hue(handle)
   return (
     <span
       className={`sh-avatar ${className}`}
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.5), background: `linear-gradient(160deg, ${a}, ${b})` }}
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.44), background: bg, color: ink }}
       aria-hidden
     >
       {handle.slice(0, 1).toUpperCase()}

@@ -1,9 +1,8 @@
-import { Chessboard } from 'react-chessboard'
-import { boardLook } from '../lib/board'
+import { BoardView } from '../lib/Ground'
 import { useGateway, useSession } from '../lib/session'
 import { playable } from '../lib/tournament'
 import { rating, useMyCard } from '../lib/useMyCard'
-import { IconBars, IconBolt, IconHistory, IconMedal, IconPeople, IconPlay, IconPodium } from '../shell/icons'
+import { IconBars, IconBolt, IconHistory, IconMedal, IconPeople, IconPodium } from '../shell/icons'
 import { Feature, Panel, Stage } from '../shell/Stage'
 import { useAssignments } from './Tournaments'
 
@@ -20,10 +19,10 @@ export function PlayHub() {
   return (
     <Stage
       top={{ label: 'მეტოქე' }}
-      bottom={{ handle: me?.handle, note: blitz ? `${blitz.display_rating} · Blitz` : undefined }}
-      board={<Chessboard options={{ ...boardLook, id: 'hub', position: START, allowDragging: false, showAnimations: false }} />}
+      bottom={{ handle: me?.handle, me: true, note: blitz ? `${blitz.display_rating} · Blitz` : undefined }}
+      board={<BoardView fen={START} animate={false} />}
       panel={
-        <Panel title="ითამაშე ჭადრაკი" icon={IconPlay}>
+        <Panel title="ითამაშე ჭადრაკი">
           <div className="ft-list">
             {waiting && (
               <Feature
@@ -36,7 +35,7 @@ export function PlayHub() {
             )}
             <Feature to="/play/online" icon={IconBolt} title="ონლაინ თამაში" sub="ითამაშე შენი დონის მოთამაშესთან" />
             <Feature to="/tournaments" icon={IconMedal} title="ტურნირები" sub="შვეიცარიული სისტემა და Ranking-ის ქულები" />
-            <Feature to="/ranking" icon={IconBars} title="Ujarimod Ranking" sub="ვინ ლიდერობს სეზონის ცხრილში" />
+            <Feature to="/ranking" icon={IconBars} title="Chessing Ranking" sub="ვინ ლიდერობს სეზონის ცხრილში" />
             <Feature to="/leaderboard" icon={IconPodium} title="რეიტინგების ცხრილი" sub="საუკეთესოები Bullet, Blitz და Rapid-ში" />
             {me && <Feature to={`/player/${me.handle}#games`} icon={IconHistory} title="ჩემი პარტიები" sub="დასრულებული პარტიები, სვლები და PGN" />}
             <Feature to="/players" icon={IconPeople} title="მოთამაშეები" sub="მოძებნე მოთამაშე მეტსახელით" />
