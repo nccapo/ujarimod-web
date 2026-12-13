@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { useSession } from '../lib/session'
 import { useInboxBadge } from '../pages/Inbox'
 import { Backdrop } from './Backdrop'
-import { IconBell, IconMark, IconMenu } from './icons'
+import { IconBell, IconMenu } from './icons'
+import { Logo } from './Logo'
 import { Sidebar } from './Sidebar'
 import './shell.css'
 
@@ -35,11 +36,10 @@ function MobileBar({ onMenu }: { onMenu: () => void }) {
   return (
     <div className="sh-mobilebar">
       <button type="button" className="sh-icon-btn" aria-label="მენიუ" onClick={onMenu}>
-        <IconMenu size={22} />
+        <IconMenu size={20} />
       </button>
-      <Link to={me ? '/home' : '/login'} className="sh-logo sh-logo-small" aria-label="Ujarimod — მთავარი">
-        <IconMark size={26} />
-        <span className="sh-logo-word">Ujarimod</span>
+      <Link to={me ? '/home' : '/login'} className="sh-logo sh-logo-small" aria-label="Chessing — მთავარი">
+        <Logo />
       </Link>
       {me && gateway ? <MobileBell /> : <span className="sh-icon-btn" aria-hidden />}
     </div>
@@ -50,7 +50,7 @@ function MobileBell() {
   const b = useInboxBadge()
   return (
     <Link to="/inbox" className="sh-icon-btn sh-tool" aria-label={b ? `შეტყობინებები, ${b} წაუკითხავი` : 'შეტყობინებები'}>
-      <IconBell size={22} />
+      <IconBell size={20} />
       {b && <span className="sh-badge">{b}</span>}
     </Link>
   )

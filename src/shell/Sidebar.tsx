@@ -7,6 +7,8 @@ import { themeChoices, useTheme } from '../lib/theme'
 import { pieceCredit, pieceSets, usePieceSet } from '../lib/pieces'
 import { useInboxBadge } from '../pages/Inbox'
 import { Avatar } from './Avatar'
+import { Logo } from './Logo'
+import { rating, useMyCard } from '../lib/useMyCard'
 import {
   IconBars,
   IconBell,
@@ -20,7 +22,6 @@ import {
   IconHistory,
   IconKey,
   IconLogout,
-  IconMark,
   IconMedal,
   IconPeople,
   IconPlay,
@@ -80,7 +81,7 @@ export function nav(me: Me | null): Item[] {
       groups: [
         [
           { label: 'ყველა ტურნირი', to: '/tournaments', icon: IconMedal },
-          { label: 'Ujarimod Ranking', to: '/ranking', icon: IconBars },
+          { label: 'Chessing Ranking', to: '/ranking', icon: IconBars },
         ],
       ],
     },
@@ -92,7 +93,7 @@ export function nav(me: Me | null): Item[] {
       match: (p) => p === '/ranking' || p === '/leaderboard',
       groups: [
         [
-          { label: 'Ujarimod Ranking', to: '/ranking', icon: IconBars },
+          { label: 'Chessing Ranking', to: '/ranking', icon: IconBars },
           { label: 'რეიტინგების ცხრილი', to: '/leaderboard', icon: IconPodium },
           { label: 'ჩემი ქულები', to: `${mine}#ranking`, icon: IconHistory },
         ],
@@ -165,9 +166,8 @@ export function Sidebar({ drawer, onClose }: { drawer: boolean; onClose: () => v
   return (
     <nav className={`sh-sidebar${drawer ? ' is-drawer' : ''}`} aria-label="მთავარი მენიუ">
       <div className="sh-sidebar-top">
-        <Link to={me ? '/home' : '/login'} className="sh-logo" aria-label="Ujarimod — მთავარი">
-          <IconMark size={30} />
-          <span className="sh-logo-word">Ujarimod</span>
+        <Link to={me ? '/home' : '/login'} className="sh-logo" aria-label="Chessing — მთავარი">
+          <Logo />
         </Link>
         {drawer && (
           <button type="button" className="sh-icon-btn sh-drawer-close" aria-label="მენიუს დახურვა" onClick={onClose}>
@@ -198,7 +198,7 @@ export function Sidebar({ drawer, onClose }: { drawer: boolean; onClose: () => v
                 aria-expanded={it.groups ? open === it.key : undefined}
                 onClick={() => setOpen('')}
               >
-                <Icon size={24} className="sh-link-icon" />
+                <span className="sh-tile"><Icon size={20} /></span>
                 <span className="sh-link-text">{it.label}</span>
               </NavLink>
               {it.groups && (
@@ -211,7 +211,7 @@ export function Sidebar({ drawer, onClose }: { drawer: boolean; onClose: () => v
                           const SIcon = s.icon
                           return (
                             <Link role="menuitem" key={s.to + s.label} to={s.to} className="sh-fly-link" onClick={() => setOpen('')}>
-                              <SIcon size={24} />
+                              <span className="sh-tile"><SIcon size={18} /></span>
                               <span>{s.label}</span>
                             </Link>
                           )
@@ -255,14 +255,14 @@ function SearchRow() {
   }
   if (!on)
     return (
-      <button type="button" className="sh-link sh-search" onClick={() => setOn(true)}>
-        <IconSearch size={24} className="sh-link-icon sh-mono" />
+      <button type="button" className="sh-search" onClick={() => setOn(true)} aria-label="მოთამაშის ძებნა">
+        <IconSearch size={20} className="sh-mono" />
         <span className="sh-link-text">ძებნა</span>
       </button>
     )
   return (
     <form className="sh-search-form" role="search" onSubmit={submit}>
-      <IconSearch size={18} className="sh-mono" />
+      <IconSearch size={20} className="sh-mono" />
       <input
         autoFocus
         aria-label="მოთამაშის ძებნა მეტსახელით"
@@ -281,13 +281,10 @@ function Signed({ me }: { me: Me }) {
   const { gateway, status } = useSession()
   return (
     <>
-      <NavLink to={`/player/${me.handle}`} className="sh-link sh-me">
-        <Avatar handle={me.handle} size={24} className="sh-link-icon" />
-        <span className="sh-link-text">{me.handle}</span>
-      </NavLink>
+      {gateway ? <MeRated me={me} /> : <MeRow me={me} />}
       <div className="sh-tools">
         <NavLink to="/players" className="sh-tool" aria-label="მოთამაშეები" title="მოთამაშეები">
-          <IconFriends size={22} />
+          <IconFriends size={20} />
         </NavLink>
         {gateway ? <Bell /> : <span className="sh-tool" />}
         <span
@@ -304,11 +301,30 @@ function Signed({ me }: { me: Me }) {
   )
 }
 
+/** MeRow is the player's own line: avatar, handle and the Blitz rating once known. */
+function MeRow({ me, note }: { me: Me; note?: string }) {
+  return (
+    <NavLink to={`/player/${me.handle}`} className="sh-me" title={me.handle}>
+      <Avatar handle={me.handle} size={40} me />
+      <span className="sh-me-who">
+        <b>{me.handle}</b>
+        {note && <small>{note}</small>}
+      </span>
+    </NavLink>
+  )
+}
+
+/** MeRated reads the player's card (it needs the gateway) for MeRow's rating. */
+function MeRated({ me }: { me: Me }) {
+  const blitz = rating(useMyCard(), 'RATING_POOL_BLITZ')
+  return <MeRow me={me} note={blitz ? `${blitz.display_rating} · Blitz` : undefined} />
+}
+
 function Bell() {
   const b = useInboxBadge()
   return (
     <NavLink to="/inbox" className="sh-tool" aria-label={b ? `შეტყობინებები, ${b} წაუკითხავი` : 'შეტყობინებები'} title="შეტყობინებები">
-      <IconBell size={22} />
+      <IconBell size={20} />
       {b && <span className="sh-badge">{b}</span>}
     </NavLink>
   )
@@ -350,7 +366,7 @@ function Settings() {
   return (
     <div className="sh-settings" ref={ref}>
       <button type="button" className="sh-tool" aria-label="პარამეტრები" title="პარამეტრები" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <IconGear size={22} />
+        <IconGear size={20} />
       </button>
       {open && (
         <div className="sh-pop" role="dialog" aria-label="პარამეტრები">
@@ -362,7 +378,7 @@ function Settings() {
               </button>
             ))}
           </div>
-          <p className="sh-pop-note">„სისტემა“ ამ პანელში მუქ თემას ნიშნავს; ღია თემა მხოლოდ არჩევით ირთვება.</p>
+          <p className="sh-pop-note">„სისტემა“ აქ მუქ თემას ნიშნავს; ღია თემა მხოლოდ არჩევით ირთვება.</p>
           <div className="sh-pop-label sh-pop-label-gap">ფიგურები</div>
           <div className="sh-seg" role="group" aria-label="ფიგურები">
             {pieceSets.map((c) => (

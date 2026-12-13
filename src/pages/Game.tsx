@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Api } from '@lichess-org/chessground/api'
 import type { Config } from '@lichess-org/chessground/config'
 import type { Key } from '@lichess-org/chessground/types'
@@ -8,7 +8,7 @@ import { Ground } from '../lib/Ground'
 import { castleTarget, cgColor, checkOf, destsOf, isPromotion, lastMove, turnOf, type PromotionRole } from '../lib/cg'
 import { PromotionPicker } from '../lib/PromotionPicker'
 import { glyphs, material } from '../lib/material'
-import { IconBolt, IconFlag, IconFlip, IconHalf, IconMedal, IconPodium } from '../shell/icons'
+import { IconBolt, IconFlag, IconFlip, IconHalf, IconHistory, IconMedal, IconPlay, IconPodium } from '../shell/icons'
 import { Panel, Stage } from '../shell/Stage'
 import { commandEnvelope, errorCode, type Msg } from '../lib/gateway'
 import { newer, type Color, type Snapshot } from '../lib/chess'
@@ -293,6 +293,7 @@ export function Game() {
   }
   const barOf = (c: Color) => ({
     handle: c === myColor ? me?.handle : opponent || undefined,
+    me: c === myColor,
     label: c === myColor ? me?.handle : 'მეტოქე',
     note: taken(c),
     thinking: running && !finished && snap.side_to_move === c && c !== myColor,
@@ -324,12 +325,11 @@ export function Game() {
           finished && !closedResult ? (
             <div className="st-overlay" role="dialog" aria-label={result}>
               <div className={`st-result is-${tone}`}>
+                {tone === 'win' && <Sparks />}
                 <button type="button" className="st-result-close" aria-label="დახურვა" onClick={() => setClosedResult(true)}>×</button>
-                <div className="st-result-head">
-                  {tone === 'win' && <IconMedal size={44} />}
-                  <h2>{snap.status === 'GAME_STATUS_ABORTED' ? 'პარტია გაუქმდა' : result}</h2>
-                  {summary && <p>{terminations[summary.termination] ?? ''}</p>}
-                </div>
+                <div className="st-result-badge">{tone === 'win' ? <IconMedal size={32} /> : tone === 'loss' ? <IconFlag size={32} /> : <IconHalf size={32} />}</div>
+                <h2>{snap.status === 'GAME_STATUS_ABORTED' ? 'პარტია გაუქმდა' : result}</h2>
+                <p className="st-result-why">{summary ? (terminations[summary.termination] ?? '') : '\u00a0'}</p>
                 <div className="st-result-body">
                   {again}
                   {snap.status === 'GAME_STATUS_FINISHED' && (
@@ -341,17 +341,34 @@ export function Game() {
           ) : undefined
         }
         panel={
-          <Panel title={finished ? 'პარტია დასრულდა' : 'პარტია'} icon={IconBolt}>
+          <Panel
+            title={finished ? 'პარტია დასრულდა' : 'პარტია'}
+            chips={
+              <>
+                {running && <span className="sh-chip"><span className="sh-chip-live" />ცოცხალი</span>}
+                {seat.tournament && <span className="sh-chip"><IconMedal />ტურნირი</span>}
+                {myColor && (
+                  <span className="sh-chip">
+                    <span className={`sh-chip-dot is-${myColor === 'COLOR_WHITE' ? 'white' : 'black'}`} />
+                    {myColor === 'COLOR_WHITE' ? 'თეთრები' : 'შავები'}
+                  </span>
+                )}
+              </>
+            }
+          >
             <div className="gm">
               {finished ? (
                 <>
                   <div className={`gm-status is-${tone}`}>
-                    <b>{snap.status === 'GAME_STATUS_ABORTED' ? 'პარტია გაუქმდა' : result}</b>
-                    {summary && <span>{terminations[summary.termination] ?? ''}</span>}
+                    <span className="sh-tile">{tone === 'win' ? <IconMedal size={20} /> : tone === 'loss' ? <IconFlag size={20} /> : <IconHalf size={20} />}</span>
+                    <span className="gm-status-text">
+                      <b>{snap.status === 'GAME_STATUS_ABORTED' ? 'პარტია გაუქმდა' : result}</b>
+                      {summary && <small>{terminations[summary.termination] ?? ''}</small>}
+                    </span>
                   </div>
                   {again}
                   {snap.status === 'GAME_STATUS_FINISHED' && (
-                    <Link className="sh-btn sh-btn-glass sh-btn-block" to={`/game/${id}/moves`}>სვლები და PGN</Link>
+                    <Link className="sh-btn sh-btn-glass sh-btn-block" to={`/game/${id}/moves`}><IconHistory size={20} /> სვლები და PGN</Link>
                   )}
                   <Link className="sh-btn sh-btn-glass sh-btn-block" to="/leaderboard"><IconPodium size={22} /> რეიტინგების ცხრილი</Link>
                   {snap.status === 'GAME_STATUS_FINISHED' && (seat.opponent || summary?.opponent?.player_id) && (
@@ -367,9 +384,11 @@ export function Game() {
               ) : running ? (
                 <>
                   <div className={`gm-status ${myTurn ? 'is-turn' : ''}`} role="status" aria-live="polite">
-                    <span className="gm-dot" aria-hidden />
-                    <b>{myTurn ? 'შენი სვლაა' : 'მეტოქე ფიქრობს…'}</b>
-                    <span>სვლა #{Math.floor((snap.ply ?? 0) / 2) + 1}</span>
+                    <span className="sh-tile"><IconPlay size={20} /></span>
+                    <span className="gm-status-text">
+                      <b>{myTurn ? 'შენი სვლაა' : 'მეტოქე ფიქრობს…'}</b>
+                      <small>სვლა #{Math.floor((snap.ply ?? 0) / 2) + 1}</small>
+                    </span>
                   </div>
                   {theirOffer && (
                     <div className="gm-offer" role="alert">
@@ -401,7 +420,10 @@ export function Game() {
               ) : paused(snap) ? (
                 <p className="pn-note">პარტია შეჩერებულია. ყველა მოქმედება გაგრძელებამდე მიუწვდომელია.</p>
               ) : (
-                <div className="gm-status" role="status"><span className="gm-dot" aria-hidden /><b>პარტია იწყება…</b></div>
+                <div className="gm-status" role="status">
+                  <span className="sh-tile"><IconBolt size={20} /></span>
+                  <span className="gm-status-text"><b>პარტია იწყება…</b></span>
+                </div>
               )}
               {error && <p className="pn-error" role="alert">{error}</p>}
               <div className="gm-tools">
@@ -416,4 +438,22 @@ export function Game() {
       />
     </>
   )
+}
+
+/** Sparks are the gold flecks that burst behind a won game's result card. */
+function Sparks() {
+  const sparks = useMemo(
+    () =>
+      Array.from({ length: 16 }, (_, i) => {
+        const a = (i / 16) * Math.PI * 2
+        return {
+          '--x': `${Math.cos(a) * (70 + Math.random() * 60)}px`,
+          '--y': `${Math.sin(a) * (50 + Math.random() * 50)}px`,
+          '--r': `${Math.random() * 360}deg`,
+          animationDelay: `${Math.random() * 120}ms`,
+        } as CSSProperties
+      }),
+    [],
+  )
+  return <>{sparks.map((style, i) => <i key={i} className="st-spark" style={style} aria-hidden />)}</>
 }

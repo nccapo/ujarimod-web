@@ -138,16 +138,16 @@ export function Lobby() {
 
   const tabs = (
     <>
-      <TabButton on={tab === 'new'} onClick={() => setTab('new')} icon={<IconPlus size={22} />} label="ახალი პარტია" />
-      <TabButton on={tab === 'games'} onClick={() => setTab('games')} icon={<IconBoard size={22} />} label="პარტიები" />
-      <TabButton on={tab === 'players'} onClick={() => setTab('players')} icon={<IconFriends size={22} />} label="მოთამაშეები" />
+      <TabButton on={tab === 'new'} onClick={() => setTab('new')} icon={<IconPlus size={18} />} label="ახალი პარტია" />
+      <TabButton on={tab === 'games'} onClick={() => setTab('games')} icon={<IconBoard size={18} />} label="პარტიები" />
+      <TabButton on={tab === 'players'} onClick={() => setTab('players')} icon={<IconFriends size={18} />} label="მოთამაშეები" />
     </>
   )
 
   return (
     <Stage
       top={searching ? { label: 'მეტოქის ძებნა…', thinking: true, clock: { ms: shown.initial_ms, side: 'black', running: false } } : { label: 'მეტოქე', clock: { ms: shown.initial_ms, side: 'black', running: false } }}
-      bottom={{ handle: me?.handle, note: myRating ? `${myRating.display_rating}` : undefined, clock: { ms: shown.initial_ms, side: 'white', running: false } }}
+      bottom={{ handle: me?.handle, me: true, note: myRating ? `${myRating.display_rating}` : undefined, clock: { ms: shown.initial_ms, side: 'white', running: false } }}
       board={<BoardView fen={START} animate={false} />}
       overlay={searching ? <SearchingOverlay pool={shown} rated={!!state.ticket!.pool.rated} waited={waited} /> : undefined}
       panel={

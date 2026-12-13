@@ -43,11 +43,11 @@ export function Home() {
     <div className="hm">
       <header className="hm-top">
         <Link to={`/player/${me?.handle}`} className="hm-me">
-          <Avatar handle={me?.handle} size={32} />
+          <Avatar handle={me?.handle} size={44} me />
           <span>{me?.handle}</span>
         </Link>
         <div className="hm-badge" title="შენი Blitz რეიტინგი">
-          <IconBolt size={30} />
+          <IconBolt size={22} />
           <span>{blitz ? blitz.display_rating : '—'}</span>
           <small>Blitz</small>
         </div>
@@ -55,7 +55,7 @@ export function Home() {
 
       {waiting && (
         <Link to={`/game/${waiting.game_id}`} className="hm-waiting">
-          <IconMedal size={28} />
+          <IconMedal size={24} />
           <span><b>შენი სატურნირო პარტია გელოდება</b> — {waiting.round}-ე ტური</span>
           <span className="sh-btn sh-btn-primary">დაფაზე გადასვლა</span>
         </Link>
@@ -237,7 +237,7 @@ function NumbersCard({ card }: { card: ReturnType<typeof useMyCard> }) {
         <>
           <IconBars size={28} />
           <span>
-            <b>{card?.ranking ? `Ranking #${card.ranking.rank}` : 'Ujarimod Ranking'}</b>
+            <b>{card?.ranking ? `Ranking #${card.ranking.rank}` : 'Chessing Ranking'}</b>
             <small>{card?.ranking ? `${card.ranking.points ?? 0} ქულა` : 'ქულები ტურნირებიდან მოდის'}</small>
           </span>
         </>
@@ -259,7 +259,7 @@ function RankingLeaders({ myLine }: { myLine?: RankingRow }) {
   return (
     <section className="sh-section hm-leaders">
       <div className="sh-section-head">
-        <h2 className="sh-h2">Ujarimod Ranking</h2>
+        <h2 className="sh-h2">Chessing Ranking</h2>
         <Link to="/ranking" className="sh-head-link">ცხრილი</Link>
       </div>
       {rows === null ? (

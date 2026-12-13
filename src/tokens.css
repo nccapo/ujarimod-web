@@ -1,54 +1,55 @@
-/* Ujarimod design tokens: the interim black-and-white look until the brand
-   book (bible: admin-design-brief.md §3; OPEN-W01 is still open). Shared by
-   the player pages and the admin panel. Components use only these semantic
-   tokens; when the brand lands, change the values here only.
+/* Chessing design tokens, shared by the player pages and the admin panel:
+   warm near-black, cream text and one gold accent (design/game.html).
+   Components use only these semantic tokens; the player shell
+   (shell/shell.css) builds its own names on the same palette.
 
    Theme: <html data-theme="light|dark"> when the person chose one (see
    lib/theme.ts), otherwise the system setting. */
 
 :root, [data-theme='light'] {
-  --color-bg: #FFFFFF; --color-surface: #FAFAFA; --color-surface-2: #F4F4F5;
-  --color-border: #E4E4E7; --color-border-strong: #A1A1AA;
-  --color-text: #0A0A0A; --color-text-muted: #6B6B73;
-  --color-accent: #0A0A0A; --color-accent-text: #FFFFFF;
-  --color-danger: #B42318; --color-warning: #B54708; --color-success: #067647; --color-info: #175CD3;
-  --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.12);
-  --scrim: rgb(10 10 10 / 0.32);
+  --color-bg: #F4EEE3; --color-surface: #FFFCF5; --color-surface-2: #F1E9DB;
+  --color-border: rgb(22 19 14 / 0.1); --color-border-strong: rgb(22 19 14 / 0.22);
+  --color-text: #16130E; --color-text-muted: #7A6F5F;
+  --color-accent: #C99236; --color-accent-text: #16130E;
+  --color-danger: #C2452D; --color-warning: #9A5B00; --color-success: #4E8A2E; --color-info: #3D6FA8;
+  --shadow-overlay: 0 30px 60px -24px rgb(60 40 10 / 0.35);
+  --scrim: rgb(22 19 14 / 0.4);
   color-scheme: light;
 }
 [data-theme='dark'] {
-  --color-bg: #0A0A0A; --color-surface: #141414; --color-surface-2: #1C1C1C;
-  --color-border: #262626; --color-border-strong: #52525B;
-  --color-text: #FAFAFA; --color-text-muted: #A1A1AA;
-  --color-accent: #FAFAFA; --color-accent-text: #0A0A0A;
-  --color-danger: #F97066; --color-warning: #FDB022; --color-success: #47CD89; --color-info: #84CAFF;
-  --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.5);
-  --scrim: rgb(0 0 0 / 0.6);
+  --color-bg: #12100D; --color-surface: #16130E; --color-surface-2: #1E1A15;
+  --color-border: rgb(250 249 245 / 0.08); --color-border-strong: rgb(250 249 245 / 0.16);
+  --color-text: #F3ECDF; --color-text-muted: #A89F90;
+  --color-accent: #E2B35E; --color-accent-text: #16130E;
+  --color-danger: #E8735E; --color-warning: #E2B35E; --color-success: #8FC36A; --color-info: #8DB4E2;
+  --shadow-overlay: 0 30px 60px -20px rgb(0 0 0 / 0.7);
+  --scrim: rgb(11 9 7 / 0.6);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --color-bg: #0A0A0A; --color-surface: #141414; --color-surface-2: #1C1C1C;
-    --color-border: #262626; --color-border-strong: #52525B;
-    --color-text: #FAFAFA; --color-text-muted: #A1A1AA;
-    --color-accent: #FAFAFA; --color-accent-text: #0A0A0A;
-    --color-danger: #F97066; --color-warning: #FDB022; --color-success: #47CD89; --color-info: #84CAFF;
-    --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.5);
-    --scrim: rgb(0 0 0 / 0.6);
+    --color-bg: #12100D; --color-surface: #16130E; --color-surface-2: #1E1A15;
+    --color-border: rgb(250 249 245 / 0.08); --color-border-strong: rgb(250 249 245 / 0.16);
+    --color-text: #F3ECDF; --color-text-muted: #A89F90;
+    --color-accent: #E2B35E; --color-accent-text: #16130E;
+    --color-danger: #E8735E; --color-warning: #E2B35E; --color-success: #8FC36A; --color-info: #8DB4E2;
+    --shadow-overlay: 0 30px 60px -20px rgb(0 0 0 / 0.7);
+    --scrim: rgb(11 9 7 / 0.6);
     color-scheme: dark;
   }
 }
 :root {
-  --font-sans: 'Noto Sans Georgian', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-sans: 'Inter', 'Noto Sans Georgian', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-ka: 'Noto Sans Georgian', 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --text-xs: 12px; --text-sm: 14px; --text-base: 16px; --text-lg: 20px; --text-2xl: 24px; --text-3xl: 32px;
   --weight-regular: 400; --weight-medium: 500; --weight-semibold: 600;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px; --space-8: 32px; --space-12: 48px;
-  --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px;
-  --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-text);
+  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px;
+  --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-accent);
   --sidebar-width: 248px;
-  /* The board keeps the same greys in both themes, so the pieces read the same. */
-  --board-light: #E4E4E7; --board-dark: #71717A;
+  /* Sand and bronze in both themes, so the pieces read the same. */
+  --board-light: #E4D6BB; --board-dark: #957950;
 }
 
 /* Theme switch (system / light / dark), in the player footer and the admin top bar */

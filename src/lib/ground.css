@@ -1,6 +1,6 @@
-/* The chessground board in Ujarimod's look. Colours come from the same
-   variables as before (tokens.css, shell/shell.css); pieces from the
-   chosen set (lib/cg.ts pieceCss). */
+/* The chessground board in the Chessing look: sand and bronze squares and
+   gold highlights. Colours come from tokens.css and shell/shell.css;
+   pieces from the chosen set (lib/cg.ts pieceCss). */
 
 /* Square by its width: a box shorter than that (Home's tiles) crops it. */
 .ujr-ground { position: relative; width: 100%; aspect-ratio: 1; container-type: inline-size; }
@@ -35,46 +35,48 @@
 .ujr-ground cg-board square.premove-dest.oc { background-image: radial-gradient(circle, transparent 58%, var(--board-premove-dest, rgb(30 60 140 / 0.3)) 60%); }
 
 .ujr-ground cg-board square.check {
-  background-image: radial-gradient(ellipse at center, rgb(255 0 0) 0%, rgb(231 0 0) 25%, rgb(169 0 0 / 0) 89%, rgb(158 0 0 / 0) 100%);
+  background-image: radial-gradient(ellipse at center, rgb(232 70 40) 0%, rgb(214 60 30 / 0.8) 28%, rgb(169 0 0 / 0) 85%);
 }
 
 /* Coordinates inside the board: ranks top-left of the first file,
    files bottom-right of the first rank, in the other square's colour. */
 .ujr-ground .cg-wrap coords {
-  font-family: inherit;
-  font-weight: 700;
-  font-size: clamp(8px, 2.4cqw, 13px);
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: clamp(8px, 2.1cqw, 13px);
   line-height: 1;
   opacity: 1;
   text-transform: none;
 }
 .ujr-ground .cg-wrap coords.ranks { left: 0; top: 0; width: 12.5%; height: 100%; align-items: flex-start; }
-.ujr-ground .cg-wrap coords.ranks coord { flex: 1 1 0; transform: none; padding: 0.3em 0 0 0.35em; }
+.ujr-ground .cg-wrap coords.ranks coord { flex: 1 1 0; transform: none; padding: 0.45em 0 0 0.5em; }
 .ujr-ground .cg-wrap coords.files { left: 0; bottom: 0; width: 100%; height: 12.5%; align-items: flex-end; }
-.ujr-ground .cg-wrap coords.files coord { flex: 1 1 0; text-align: right; padding: 0 0.35em 0.3em 0; }
+.ujr-ground .cg-wrap coords.files coord { flex: 1 1 0; text-align: right; padding: 0 0.5em 0.4em 0; }
 .ujr-ground .cg-wrap coord.coord-light { color: var(--board-note-on-light, #52525B); }
 .ujr-ground .cg-wrap coord.coord-dark { color: var(--board-note-on-dark, #FFFFFF); }
 
 /* Promotion picker (lib/PromotionPicker.tsx): a dimmed board with the four
-   pieces in a column, round until hovered. */
+   pieces in a column of rounded tiles; the hovered one turns gold. */
 .ujr-promo {
   position: absolute;
   inset: 0;
   z-index: 20;
   border-radius: var(--board-radius, var(--radius-md));
-  background: rgb(0 0 0 / 0.5);
+  background: rgb(11 9 7 / 0.55);
 }
 .ujr-promo-piece {
   position: absolute;
   width: 12.5%;
   height: 12.5%;
-  padding: 0;
+  padding: 3px;
   border: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle, #FFFFFF 25%, #B8B8B8 100%);
+  border-radius: 10px;
+  background: var(--sh-card, var(--color-surface)) content-box;
+  box-shadow: var(--shadow-overlay);
   cursor: pointer;
-  transition: border-radius 120ms ease, background-color 120ms ease;
+  animation: ujr-promo-in 0.2s cubic-bezier(.2, .8, .2, 1);
 }
-.ujr-promo-piece img { display: block; width: 100%; height: 100%; transform: scale(0.8); transition: transform 120ms ease; pointer-events: none; }
-.ujr-promo-piece:hover, .ujr-promo-piece:focus-visible { border-radius: 0; background: var(--board-promo-hover, #E8A33D); outline: none; }
-.ujr-promo-piece:hover img, .ujr-promo-piece:focus-visible img { transform: none; }
+.ujr-promo-piece img { display: block; width: 100%; height: 100%; border-radius: 8px; background: var(--sh-tile, var(--color-surface-2)); transform: scale(1); transition: transform 0.2s cubic-bezier(.2, .8, .2, 1), background-color 0.15s; pointer-events: none; }
+.ujr-promo-piece:hover img, .ujr-promo-piece:focus-visible img { background: var(--board-promo-hover, #E2B35E); transform: scale(1.04); }
+.ujr-promo-piece:focus-visible { outline: none; }
+@keyframes ujr-promo-in { from { transform: translateY(-8px); opacity: 0; } }

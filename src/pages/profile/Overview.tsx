@@ -82,7 +82,7 @@ function Badges() {
       <Link to={`/player/${handle}/awards`} className="pf-badge">
         <IconPodium size={40} />
         <span className="pf-badge-about">
-          <span className="pf-badge-name">{rank ? `#${rank.rank} Ranking-ში` : 'Ujarimod Ranking'}</span>
+          <span className="pf-badge-name">{rank ? `#${rank.rank} Ranking-ში` : 'Chessing Ranking'}</span>
           <span className="pf-badge-extra">{rank ? `${rank.points ?? 0} ქულა` : 'ქულები ჯერ არ არის'}</span>
         </span>
       </Link>
@@ -100,7 +100,7 @@ function Badges() {
           <span className="pf-title is-badge">{title}</span>
           <span className="pf-badge-about">
             <span className="pf-badge-name">FIDE ტიტული</span>
-            <span className="pf-badge-extra">დადასტურებულია Ujarimod-ზე</span>
+            <span className="pf-badge-extra">დადასტურებულია Chessing-ზე</span>
           </span>
         </div>
       )}
@@ -128,7 +128,7 @@ function Badges() {
         <div className="pf-badge">
           <IconMark size={40} />
           <span className="pf-badge-about">
-            <span className="pf-badge-name">Ujarimod-ის წევრი</span>
+            <span className="pf-badge-name">Chessing-ის წევრი</span>
             <span className="pf-badge-extra">{shortDate(me.created_at)}-დან</span>
           </span>
         </div>
