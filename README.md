@@ -4,6 +4,10 @@ First version of the Ujarimod web client: passwordless sign-in (an emailed code 
 
 Stack: Vite 7, React 19, TypeScript, React Router 7, [react-chessboard](https://github.com/Clariity/react-chessboard) (MIT) for the board and [chess.js](https://github.com/jhlywa/chess.js) (BSD-2) to check a move locally before it is sent. The server stays the authority: every move goes to Game through the Gateway, and the board always shows the newest snapshot by `game_version`.
 
+## License
+
+GPL-3.0-or-later, see [LICENSE](LICENSE). The web client is free software: players who load it may get, change and share its source. The backend services are separate programs that talk to it over the Gateway's protocol and are not covered by this license. The piece sets keep their own licenses (`src/assets/pieces/README.md`).
+
 ## Run locally
 
 The dev stack (`../ujarimod/dev/compose.yaml`) and the services must be running — at least Identity (:8082), Gateway (:8080, default `identity` auth mode), Game, Matchmaking, Rating, Projections and Notifications, which sends the login code (Mailpit http://127.0.0.1:8025; or run Identity with `UJR_IDENTITY_DEV_LOG_VERIFY_TOKENS=true` and read the code from its log). With `UJR_IDENTITY_INVITE_ONLY=true` a first login needs a code from `identity invite create`.
