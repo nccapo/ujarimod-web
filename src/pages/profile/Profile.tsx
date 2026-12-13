@@ -5,7 +5,7 @@ import { blockFailure, blockMsg, blocksQuery, isBlocked, unblockMsg, type Blocke
 import type { Freshness } from '../../lib/freshness'
 import { command, errorCode } from '../../lib/gateway'
 import { since, shortDate } from '../../lib/profile'
-import { notFound, type Card, type GameRow } from '../../lib/reads'
+import { notFound, type Card, type GameRow, type Reader } from '../../lib/reads'
 import { useSession } from '../../lib/session'
 import { useReader } from '../../lib/useReader'
 import { verification } from '../../lib/verification'
@@ -19,14 +19,16 @@ import './profile.css'
  * page: a header card, a sticky tab bar and the tab (Overview, Games, Stats,
  * Awards). Signed out it reads the Gateway's public routes (handle, ratings,
  * games, Ranking points; no display names); signed in it uses the socket.
- * Everything a tab shows comes from the backend as it is today; what a
- * chess-site profile has and Ujarimod does not yet serve is listed in
+ * Everything a tab shows comes from the backend; what a chess-site profile
+ * has and Ujarimod does not serve yet is listed in
  * docs/profile-backend-backlog.md.
  */
 
 export type ProfileCtx = {
   handle: string
   card: Card
+  /** The socket when signed in, the public routes otherwise. */
+  reader: Reader
   freshness?: Freshness
   /** Verified FIDE title, "" when none. */
   title: string
@@ -164,6 +166,7 @@ export function Profile() {
   const ctx: ProfileCtx = {
     handle: card.player.handle,
     card,
+    reader: reader!,
     freshness,
     title,
     own,

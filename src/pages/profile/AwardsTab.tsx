@@ -1,15 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { errorCode } from '../../lib/gateway'
 import { awardReasons, awardStatuses, categories, date } from '../../lib/labels'
-import { useSession } from '../../lib/session'
+import { placeText, shortDate, tourLine } from '../../lib/profile'
+import { notFound, unsupported, type PlayerTournament, type RankingAward, type RankingStanding } from '../../lib/reads'
 import { IconMedal } from '../../shell/icons'
-import type { Award } from './Overview'
 import { SectionHead } from './parts'
 import { useProfile } from './Profile'
 
-type FullAward = Award & { reason?: string; expires_at?: string }
-type Standing = { points?: number; grand_slam_points?: number; masters_points?: number; open100_points?: number; challenger_points?: number; next_expiry_at?: string }
+type FullAward = RankingAward
+type Standing = RankingStanding
 
 const order = ['TOURNAMENT_CATEGORY_GRAND_SLAM', 'TOURNAMENT_CATEGORY_MASTERS', 'TOURNAMENT_CATEGORY_OPEN_100', 'TOURNAMENT_CATEGORY_CHALLENGER', 'TOURNAMENT_CATEGORY_CHRISTMAS_CUP']
 const tone: Record<string, string> = {
@@ -20,38 +19,35 @@ const tone: Record<string, string> = {
   TOURNAMENT_CATEGORY_CHRISTMAS_CUP: 'red',
 }
 
-const place = (a: Award) => (a.place ? `${a.place}${a.place_to && a.place_to !== a.place ? `–${a.place_to}` : ''}` : '')
+const place = (a: FullAward) => placeText(a.place, a.place_to)
 
 /**
  * AwardsTab is the player's Ujarimod Ranking: points per category and every
- * tournament award (Rating's ranking.player, signed in). Signed out it shows
- * the public Ranking line only.
+ * tournament award (Rating's ranking.player), then every tournament the
+ * player entered (Tournament's player history). Both are public: signed out
+ * they come from the Gateway's public routes.
  */
 export function AwardsTab() {
-  const { card, signedIn } = useProfile()
-  const { gateway } = useSession()
+  const { card, reader } = useProfile()
   const [data, setData] = useState<{ standing?: Standing; awards?: FullAward[] } | null>(null)
   const [error, setError] = useState('')
   const [cat, setCat] = useState('')
-  const id = card.player.player_id
 
   useEffect(() => {
-    if (!gateway || !id) return
     let live = true
     setError('')
-    void gateway
-      .request({ type: 'ranking.player', player_id: id, include_history: true })
-      .then((r) => {
+    void reader
+      .playerRanking(card, true)
+      .then((r) => live && setData(r))
+      .catch((e) => {
         if (!live) return
-        const c = errorCode(r)
-        if (c && !c.endsWith('NOT_FOUND')) return setError('Ranking-ის დეტალები ვერ ჩაიტვირთა.')
-        setData((r.payload as typeof data) ?? {})
+        if (notFound(e)) setData({})
+        else setError(unsupported(e) ? 'Ranking-ის ჯილდოები ჩანს შესვლის შემდეგ.' : 'Ranking-ის დეტალები ვერ ჩაიტვირთა.')
       })
-      .catch(() => live && setError('Ranking-ის დეტალები ვერ ჩაიტვირთა.'))
     return () => {
       live = false
     }
-  }, [gateway, id])
+  }, [reader, card])
 
   const awards = useMemo(() => data?.awards ?? [], [data])
   const counts = useMemo(() => {
@@ -80,9 +76,7 @@ export function AwardsTab() {
 
         <section className="pf-section">
           <SectionHead title={cat ? (categories[cat] ?? 'ტურნირები') : 'ტურნირის ჯილდოები'} count={shown.length} />
-          {!signedIn ? (
-            <p className="pf-empty">ტურნირების ჯილდოები ჩანს <Link to="/login">შესვლის</Link> შემდეგ.</p>
-          ) : error ? (
+          {error ? (
             <p className="pf-empty is-error">{error}</p>
           ) : !data ? (
             <p className="pf-empty">იტვირთება…</p>
@@ -122,6 +116,8 @@ export function AwardsTab() {
             </>
           )}
         </section>
+
+        <TournamentHistory />
       </div>
 
       <aside className="pf-col-side">
@@ -154,5 +150,80 @@ function Points({ label, value, big }: { label: string; value?: number; big?: bo
       <span className="pf-pts-label">{label}</span>
       <span className="pf-pts-value">{Number(value ?? 0).toLocaleString('ka-GE')}</span>
     </div>
+  )
+}
+
+/** TournamentHistory pages every tournament the player entered, newest start first. */
+function TournamentHistory() {
+  const { card, reader } = useProfile()
+  const [rows, setRows] = useState<PlayerTournament[] | null>(null)
+  const [cursor, setCursor] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [hidden, setHidden] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    setRows(null)
+    void reader
+      .tournaments(card, undefined, 20)
+      .then((p) => {
+        if (!live) return
+        setRows(p.tournaments)
+        setCursor(p.next_cursor ?? '')
+      })
+      .catch((e) => {
+        if (!live) return
+        // A Gateway without the query: leave the section out.
+        if (unsupported(e)) setHidden(true)
+        setRows([])
+      })
+    return () => {
+      live = false
+    }
+  }, [reader, card])
+
+  const more = useCallback(() => {
+    if (!cursor || busy) return
+    setBusy(true)
+    void reader
+      .tournaments(card, cursor, 20)
+      .then((p) => {
+        setRows((cur) => [...(cur ?? []), ...p.tournaments])
+        setCursor(p.next_cursor ?? '')
+      })
+      .catch(() => undefined)
+      .finally(() => setBusy(false))
+  }, [reader, card, cursor, busy])
+
+  if (hidden) return null
+  return (
+    <section className="pf-section">
+      <SectionHead title="ტურნირები" count={rows && !cursor ? rows.length : undefined} />
+      {!rows ? (
+        <p className="pf-empty">იტვირთება…</p>
+      ) : rows.length === 0 ? (
+        <p className="pf-empty">ტურნირში ჯერ არ უთამაშია.</p>
+      ) : (
+        <div className="pf-award-list">
+          {rows.map((t) => (
+            <div key={t.tournament_id} className={`pf-award-row${t.status === 'TOURNAMENT_STATUS_CANCELLED' || (t.entry_status && t.entry_status !== 'ENTRY_STATUS_ACCEPTED') ? ' is-faded' : ''}`}>
+              <div className="pf-award-main">
+                <Link to={`/tournament/${t.tournament_id}`}>{t.name || 'ტურნირი'}</Link>
+                <span>{tourLine(t)}</span>
+              </div>
+              <div className="pf-award-side">
+                <b>{t.games_played ? `${t.games_played} პარტია` : '—'}</b>
+                <span>{shortDate(t.completed_at || t.starts_at)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {rows && cursor && (
+        <button type="button" className="pf-foot" disabled={busy} onClick={more}>
+          {busy ? 'იტვირთება…' : 'მეტის ჩატვირთვა'} <span aria-hidden>›</span>
+        </button>
+      )}
+    </section>
   )
 }

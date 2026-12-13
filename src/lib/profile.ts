@@ -1,11 +1,14 @@
+import { categories } from './labels'
 import { byKey } from './pools'
-import type { Card, GameRow, Rating } from './reads'
+import type { Card, GameRating, GameRow, GamesFilter, PlayerTournament, PoolRank, Rating } from './reads'
 
-// Pure helpers for the player profile (/player/:handle and its tabs). The
-// backend gives one overall W/D/L record and a paged game list; per-pool and
-// per-colour numbers are counted here from the games the page has loaded,
-// so the page always says how many games a number is based on.
-// Missing server-side reads are listed in docs/profile-backend-backlog.md.
+// Pure helpers for the player profile (/player/:handle and its tabs).
+// Projections serves the record per pool and colour (card.records), each
+// game's rating change and the pool ranks; Rating serves the rating history.
+// A Gateway older than 2026-12-13 serves none of these, so every helper that
+// reads them says when the data is missing and the page falls back to
+// counting the games it has loaded (and says how many).
+// Server-side reads still missing are listed in docs/profile-backend-backlog.md.
 
 export const POOLS = ['RATING_POOL_BULLET', 'RATING_POOL_BLITZ', 'RATING_POOL_RAPID'] as const
 export type PoolId = (typeof POOLS)[number]
@@ -15,6 +18,9 @@ export const poolName: Record<PoolId, string> = {
   RATING_POOL_BLITZ: 'Blitz',
   RATING_POOL_RAPID: 'Rapid',
 }
+
+/** poolShort is the pool as the Gateway's filters name it ("BLITZ"). */
+export const poolShort = (p: PoolId) => p.replace('RATING_POOL_', '') as NonNullable<GamesFilter['rating_pool']>
 
 /** poolSlug is the pool's part of a stats URL (/player/x/stats/blitz). */
 export const poolSlug = (p: PoolId) => poolName[p].toLowerCase()
@@ -60,6 +66,107 @@ export const fromRecord = (r: Card['record']): Tally => ({
   draws: Number(r?.draws ?? 0),
   losses: Number(r?.losses ?? 0),
 })
+
+const colorOf: Record<Side, string | undefined> = { all: undefined, white: 'COLOR_WHITE', black: 'COLOR_BLACK' }
+const unset = (v: string | undefined) => !v || v.endsWith('_UNSPECIFIED')
+
+/**
+ * recordOf is the exact record for a pool (or every game) and a colour (or
+ * both) from card.records. Only cells with games are listed, so a missing
+ * cell is a zero record. undefined means the Gateway serves no records
+ * (older build): count from loaded games then.
+ */
+export function recordOf(card: Card, pool?: PoolId, side: Side = 'all'): Tally | undefined {
+  const all = fromRecord(card.record)
+  if (!card.records) {
+    if (all.games === 0) return emptyTally()
+    return !pool && side === 'all' ? all : undefined
+  }
+  const row = card.records.find((r) => (pool ? r.pool === pool : unset(r.pool)) && (side === 'all' ? unset(r.color) : r.color === colorOf[side]))
+  return row ? fromRecord(row) : !pool && side === 'all' ? all : emptyTally()
+}
+
+/** rankOf is the pool rank; only ESTABLISHED ratings have one. */
+export const rankOf = (card: Card, pool: PoolId): PoolRank | undefined => card.pool_ranks?.find((r) => r.pool === pool)
+
+/** ratingBefore is the rating a player took into a rated game (after minus change). */
+export const ratingBefore = (r: GameRating | undefined): number | undefined =>
+  r?.display_rating ? r.display_rating - Number(r.display_delta ?? 0) : undefined
+
+/** lastChange is the rating change of the newest rated game in the pool among the given games. */
+export function lastChange(games: GameRow[], pool: PoolId): number | undefined {
+  const g = games.find((x) => poolOfGame(x) === pool && x.rating?.display_rating)
+  return g ? Number(g.rating?.display_delta ?? 0) : undefined
+}
+
+/** signed is "+8", "−12" or "0". */
+export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0')
+
+export const RANGES = ['1m', '3m', '1y', 'all'] as const
+export type Range = (typeof RANGES)[number]
+export const rangeName: Record<Range, string> = { '1m': '30 დღე', '3m': '90 დღე', '1y': '1 წელი', all: 'ყველა' }
+
+/** rangeSince is the first instant of a chart range, RFC 3339 ("" for all). */
+export function rangeSince(r: Range, now = Date.now()): string {
+  const days = r === '1m' ? 30 : r === '3m' ? 90 : r === '1y' ? 365 : 0
+  return days ? new Date(now - days * 86_400_000).toISOString() : ''
+}
+
+/** halfPoints is a score kept in half points as text: 7 → "3½", 2 → "1", 1 → "½". */
+export function halfPoints(h: number | undefined): string {
+  const n = Number(h ?? 0)
+  const whole = Math.floor(n / 2)
+  return n % 2 ? (whole ? `${whole}½` : '½') : String(whole)
+}
+
+/** placeText is a place, shared places as "3–5". */
+export const placeText = (place?: number, to?: number) => (place ? `${place}${to && to !== place ? `–${to}` : ''}` : '')
+
+const entryNote: Record<string, string> = { ENTRY_STATUS_WITHDRAWN: 'გამოეთიშა', ENTRY_STATUS_DISQUALIFIED: 'დისკვალიფიცირებული' }
+const statusNote: Record<string, string> = {
+  TOURNAMENT_STATUS_REGISTRATION_OPEN: 'რეგისტრაცია ღიაა',
+  TOURNAMENT_STATUS_REGISTRATION_CLOSED: 'მალე დაიწყება',
+  TOURNAMENT_STATUS_RUNNING: 'მიმდინარე',
+  TOURNAMENT_STATUS_ON_HOLD: 'შეჩერებული',
+  TOURNAMENT_STATUS_COMPLETED: 'დასრულდა',
+  TOURNAMENT_STATUS_CANCELLED: 'გაუქმდა',
+}
+
+/**
+ * tourLine is one tournament the player entered, as a short line:
+ * "Masters · 3–4 / 32 ადგილი · 4½ ქულა" once a round has closed, the
+ * tournament's state before that, and a note for a withdrawal or a
+ * disqualification. The narrow Overview column leaves the category out.
+ */
+export function tourLine(t: PlayerTournament, withCategory = true): string {
+  const parts = [withCategory ? (categories[t.category ?? ''] ?? '') : '']
+  if (t.status === 'TOURNAMENT_STATUS_CANCELLED') parts.push(statusNote[t.status])
+  else if (t.after_round && t.place) {
+    parts.push(`${placeText(t.place, t.place_to)}${t.players ? ` / ${t.players}` : ''} ადგილი`)
+    parts.push(`${halfPoints(t.points_half)} ქულა`)
+    if (!t.final) parts.push(`${t.after_round} ტურის შემდეგ`)
+  } else if (statusNote[t.status ?? '']) parts.push(statusNote[t.status ?? ''])
+  if (entryNote[t.entry_status ?? '']) parts.push(entryNote[t.entry_status ?? ''])
+  return parts.filter(Boolean).join(' · ')
+}
+
+/**
+ * matches says a game passes a filter the way Projections applies it: the
+ * pool is the game's time-control category, the outcome and colour are the
+ * player's, rated and origin as stored. The Games tab runs it over every
+ * page too, which changes nothing for a Gateway that filtered already and
+ * filters the loaded games for one that does not.
+ */
+export function matches(g: GameRow, f: GamesFilter): boolean {
+  if (f.rating_pool && poolOfGame(g) !== `RATING_POOL_${f.rating_pool}`) return false
+  if (f.outcome && g.outcome !== f.outcome) return false
+  if (f.color && g.color !== `COLOR_${f.color}`) return false
+  if (f.origin_type && (g.origin_type ?? 'ORIGIN_TYPE_FRIENDLY') !== `ORIGIN_TYPE_${f.origin_type}`) return false
+  if (f.rated !== undefined && !!g.rated !== f.rated) return false
+  if (f.tournament_id && g.tournament_id !== f.tournament_id) return false
+  if (f.opponent_id && g.opponent?.player_id !== f.opponent_id) return false
+  return true
+}
 
 /** percent is a share with one decimal, "" when there is nothing to divide. */
 export function percent(part: number, whole: number): string {
@@ -148,8 +255,8 @@ export function board(fen: string | undefined): string[] {
 
 /**
  * trend is the running score of the given games, oldest first: +1 for a
- * win, 0 for a draw, −1 for a loss, starting at 0. It stands in for a
- * rating graph until Rating exposes the player's rating history.
+ * win, 0 for a draw, −1 for a loss, starting at 0. The stats chart falls
+ * back to it when the Gateway serves no rating history.
  */
 export function trend(games: GameRow[]): number[] {
   const out = [0]

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GameRow } from './reads'
-import { board, details, form, fromRecord, headToHead, moveCount, opponents, percent, poolFromSlug, poolOfGame, since, streak, tally, trend } from './profile'
+import { board, details, emptyTally, form, fromRecord, halfPoints, headToHead, lastChange, matches, moveCount, opponents, percent, placeText, poolFromSlug, poolOfGame, rangeSince, rankOf, ratingBefore, recordOf, signed, since, streak, tally, tourLine, trend } from './profile'
 
 const g = (o: Partial<GameRow>): GameRow => ({ game_id: 'g', color: 'COLOR_WHITE', outcome: 'WIN', termination: 'TERMINATION_CHECKMATE', ...o })
 const blitz = { initial_ms: '180000', increment_ms: '2000' }
@@ -120,4 +120,79 @@ it('details', () => {
   ]
   expect(details(games)).toEqual({ avgMoves: '13', longestWinStreak: 2, rated: 2, tournament: 1, checkmateWins: 1, timeoutWins: 1, resignationWins: 1 })
   expect(details([]).avgMoves).toBe('')
+})
+
+describe('profile data from the 2026-12-13 backend', () => {
+  const base = { player: { player_id: 'p', handle: 'nino' }, record: { games: 10, wins: 5, draws: 2, losses: 3 } }
+
+  it('recordOf reads exact cells and treats a missing cell as zero', () => {
+    const card = {
+      ...base,
+      records: [
+        { pool: 'RATING_POOL_UNSPECIFIED', color: 'COLOR_UNSPECIFIED', games: 10, wins: 5, draws: 2, losses: 3 },
+        { pool: 'RATING_POOL_BLITZ', color: 'COLOR_UNSPECIFIED', games: 6, wins: 4, losses: 2 },
+        { pool: 'RATING_POOL_BLITZ', color: 'COLOR_WHITE', games: 4, wins: 3, losses: 1 },
+        { color: 'COLOR_BLACK', games: 5, wins: 1, draws: 2, losses: 2 },
+      ],
+    }
+    expect(recordOf(card)).toEqual({ games: 10, wins: 5, draws: 2, losses: 3 })
+    expect(recordOf(card, 'RATING_POOL_BLITZ')).toEqual({ games: 6, wins: 4, draws: 0, losses: 2 })
+    expect(recordOf(card, 'RATING_POOL_BLITZ', 'white')).toEqual({ games: 4, wins: 3, draws: 0, losses: 1 })
+    expect(recordOf(card, undefined, 'black')).toEqual({ games: 5, wins: 1, draws: 2, losses: 2 })
+    expect(recordOf(card, 'RATING_POOL_RAPID')).toEqual(emptyTally())
+  })
+  it('recordOf is unknown without records, except overall', () => {
+    expect(recordOf(base)).toEqual(fromRecord(base.record))
+    expect(recordOf(base, 'RATING_POOL_BLITZ')).toBeUndefined()
+    expect(recordOf({ player: base.player }, 'RATING_POOL_BLITZ', 'white')).toEqual(emptyTally())
+  })
+  it('ratingBefore and lastChange use the rating after the game and its change', () => {
+    expect(ratingBefore({ display_rating: 1508, display_delta: 8 })).toBe(1500)
+    expect(ratingBefore({ display_rating: 1490, display_delta: -10 })).toBe(1500)
+    expect(ratingBefore(undefined)).toBeUndefined()
+    const games = [
+      g({ time_control: bullet, rating: { display_rating: 1400, display_delta: 5 } }),
+      g({ time_control: blitz }),
+      g({ time_control: blitz, rating: { display_rating: 1500, display_delta: -12 } }),
+    ]
+    expect(lastChange(games, 'RATING_POOL_BLITZ')).toBe(-12)
+    expect(lastChange(games, 'RATING_POOL_RAPID')).toBeUndefined()
+    expect(signed(8)).toBe('+8')
+    expect(signed(-3)).toBe('−3')
+  })
+  it('rankOf finds an established pool', () => {
+    const card = { ...base, pool_ranks: [{ pool: 'RATING_POOL_BLITZ', rank: 3, ranked_players: 40, percentile: 95 }] }
+    expect(rankOf(card, 'RATING_POOL_BLITZ')?.rank).toBe(3)
+    expect(rankOf(card, 'RATING_POOL_RAPID')).toBeUndefined()
+  })
+  it('halfPoints, placeText and rangeSince', () => {
+    expect(halfPoints(7)).toBe('3½')
+    expect(halfPoints(1)).toBe('½')
+    expect(halfPoints(4)).toBe('2')
+    expect(halfPoints(undefined)).toBe('0')
+    expect(placeText(3, 5)).toBe('3–5')
+    expect(placeText(2, 2)).toBe('2')
+    expect(placeText(0)).toBe('')
+    const now = Date.parse('2026-12-13T12:00:00Z')
+    expect(rangeSince('1m', now)).toBe('2026-11-13T12:00:00.000Z')
+    expect(rangeSince('all', now)).toBe('')
+  })
+  it('tourLine shows the standing, the state, and a withdrawal', () => {
+    const t = { tournament_id: 't', category: 'TOURNAMENT_CATEGORY_MASTERS', status: 'TOURNAMENT_STATUS_COMPLETED', after_round: 7, final: true, place: 3, place_to: 4, players: 32, points_half: 9, entry_status: 'ENTRY_STATUS_ACCEPTED' }
+    expect(tourLine(t)).toBe('Masters · 3–4 / 32 ადგილი · 4½ ქულა')
+    expect(tourLine({ ...t, final: false, after_round: 3 })).toBe('Masters · 3–4 / 32 ადგილი · 4½ ქულა · 3 ტურის შემდეგ')
+    expect(tourLine({ ...t, after_round: 0, place: 0, status: 'TOURNAMENT_STATUS_REGISTRATION_OPEN' })).toBe('Masters · რეგისტრაცია ღიაა')
+    expect(tourLine({ ...t, status: 'TOURNAMENT_STATUS_CANCELLED' })).toBe('Masters · გაუქმდა')
+    expect(tourLine({ ...t, entry_status: 'ENTRY_STATUS_WITHDRAWN' })).toContain('გამოეთიშა')
+  })
+  it('matches applies a filter like Projections', () => {
+    const x = g({ color: 'COLOR_BLACK', outcome: 'LOSS', time_control: blitz, rated: true, opponent: { player_id: 'o', handle: 'o' } })
+    expect(matches(x, {})).toBe(true)
+    expect(matches(x, { rating_pool: 'BLITZ', outcome: 'LOSS', color: 'BLACK', rated: true, opponent_id: 'o', origin_type: 'FRIENDLY' })).toBe(true)
+    expect(matches(x, { rating_pool: 'BULLET' })).toBe(false)
+    expect(matches(x, { color: 'WHITE' })).toBe(false)
+    expect(matches(x, { rated: false })).toBe(false)
+    expect(matches(x, { origin_type: 'TOURNAMENT' })).toBe(false)
+    expect(matches(x, { opponent_id: 'z' })).toBe(false)
+  })
 })

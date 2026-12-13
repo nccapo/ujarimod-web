@@ -15,7 +15,17 @@ export type Rating = {
   /** Glicko-2 rating deviation (RD). */
   deviation?: number
   last_played_at?: string
+  /** Highest display rating after any game in the pool (0 while unrated). */
+  peak_display_rating?: number
+  /** When the peak was first reached (game time). */
+  peak_at?: string
 }
+/** PoolRecord is one cell of the card's record: pool UNSPECIFIED = every game, color UNSPECIFIED = both colours. */
+export type PoolRecord = { pool?: string; color?: string; games?: number; wins?: number; draws?: number; losses?: number }
+/** PoolRank places an ESTABLISHED rating among the pool's established players. */
+export type PoolRank = { pool: string; rank: number; ranked_players?: number; percentile?: number }
+/** GameRating is a player's display rating after a rated game and the change it made. */
+export type GameRating = { display_rating?: number; display_delta?: number }
 export type RankingRow = {
   rank: number
   player: PlayerRef
@@ -32,6 +42,10 @@ export type Card = {
   record?: { games?: number; wins?: number; draws?: number; losses?: number }
   last_game_at?: string
   ranking?: RankingRow
+  /** Only cells with games are listed. */
+  records?: PoolRecord[]
+  /** Only pools where the rating is ESTABLISHED. */
+  pool_ranks?: PoolRank[]
 }
 export type GameRow = {
   game_id: string
@@ -49,10 +63,84 @@ export type GameRow = {
   /** Half-moves played. */
   ply?: number | string
   finished_at?: string
+  /** The player's rating after the game; unset for casual games. */
+  rating?: GameRating
+  opponent_rating?: GameRating
+  /** The final position; empty for games projected before it was kept. */
+  final_fen?: string
 }
 
 export type CardPage = { card: Card; freshness?: Freshness }
-export type GamesPage = { games: GameRow[]; next_cursor?: string; freshness?: Freshness }
+/** total counts the games matching the filter, every page together (absent from Gateways older than 2026-12-13). */
+export type GamesPage = { games: GameRow[]; next_cursor?: string; freshness?: Freshness; total?: number }
+
+/**
+ * GamesFilter narrows player.games (combined with AND). Pools and colours
+ * use the Gateway's short names: rating_pool BULLET/BLITZ/RAPID, color
+ * WHITE/BLACK, origin_type FRIENDLY/TOURNAMENT.
+ */
+export type GamesFilter = {
+  rating_pool?: 'BULLET' | 'BLITZ' | 'RAPID'
+  outcome?: 'WIN' | 'DRAW' | 'LOSS'
+  color?: 'WHITE' | 'BLACK'
+  origin_type?: 'FRIENDLY' | 'TOURNAMENT'
+  rated?: boolean
+  tournament_id?: string
+  opponent_id?: string
+}
+
+/** HistoryPoint is the player's rating after a game (or a Tbilisi day's last game). */
+export type HistoryPoint = { at: string; rating?: number; deviation?: number; display_rating: number; status?: string; game_id?: string; games?: number }
+export type HistoryPage = { points: HistoryPoint[]; has_more?: boolean }
+export type HistoryOptions = { since?: string; limit?: number; bucket?: 'DAY' }
+
+/** RankingAward is one tournament award behind a player's Ranking points. */
+export type RankingAward = {
+  tournament_id: string
+  tournament_name?: string
+  category?: string
+  place?: number
+  place_to?: number
+  points?: number
+  status?: string
+  reason?: string
+  earned_at?: string
+  expires_at?: string
+}
+export type RankingStanding = {
+  points?: number
+  grand_slam_points?: number
+  masters_points?: number
+  open100_points?: number
+  challenger_points?: number
+  next_expiry_at?: string
+}
+export type RankingPlayer = { standing?: RankingStanding; awards?: RankingAward[] }
+
+/** PlayerTournament is one tournament the player entered, with their newest standing. */
+export type PlayerTournament = {
+  tournament_id: string
+  name?: string
+  category?: string
+  status?: string
+  time_control?: GameRow['time_control']
+  rounds?: number
+  starts_at?: string
+  completed_at?: string
+  entry_status?: string
+  /** 0 until a round closes; place, points and games are 0 then too. */
+  after_round?: number
+  final?: boolean
+  place?: number
+  place_to?: number
+  /** Half points: 1 point = 2. */
+  points_half?: number
+  games_played?: number
+  players?: number
+}
+export type TournamentsPage = { tournaments: PlayerTournament[]; next_cursor?: string }
+
+export type HeadToHead = { record?: Card['record']; by_pool?: PoolRecord[]; last_game_at?: string }
 export type RankingPage = { rows: RankingRow[]; next_cursor?: string; freshness?: Freshness }
 
 /** ReadError carries the owner's code (ERROR_CODE_NOT_FOUND, …). */
@@ -65,9 +153,27 @@ export class ReadError extends Error {
 export type Reader = {
   card(handle: string): Promise<CardPage>
   /** games pages the player's finished games, newest first (limit 1–50, default 20). */
-  games(card: Card, cursor?: string, limit?: number): Promise<GamesPage>
+  games(card: Card, cursor?: string, limit?: number, filter?: GamesFilter): Promise<GamesPage>
   search(prefix: string): Promise<PlayerRef[]>
   ranking(cursor?: string, limit?: number): Promise<RankingPage>
+  /** ratingHistory is the rating after each rated game in one pool, oldest first. */
+  ratingHistory(card: Card, pool: NonNullable<GamesFilter['rating_pool']>, opts?: HistoryOptions): Promise<HistoryPage>
+  /** playerRanking is Rating's ranking.player: points and, with history, the awards. */
+  playerRanking(card: Card, includeHistory: boolean): Promise<RankingPlayer>
+  /** tournaments pages the tournaments the player entered, newest start first (limit ≤ 50). */
+  tournaments(card: Card, cursor?: string, limit?: number): Promise<TournamentsPage>
+  /** headToHead is the record of player against opponent; the socket only (it is about the viewer). */
+  headToHead?(playerId: string, opponentId: string): Promise<HeadToHead>
+}
+
+/** unsupported says the Gateway does not know the read yet (a build older than the request). */
+export const unsupported = (e: unknown) => e instanceof ReadError && (e.code === 'UNKNOWN_TYPE' || e.code === 'HTTP_404' || e.code === 'HTTP_405')
+
+/** filterParams is a filter as the Gateway's parameters; rated is "true"/"false" on the public routes. */
+export function filterParams(f: GamesFilter = {}): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') out[k] = String(v)
+  return out
 }
 
 /** socketReader reads through a signed-in Gateway socket. */
@@ -80,11 +186,20 @@ export function socketReader(gw: Gateway): Reader {
   }
   return {
     card: (handle) => ask<CardPage>({ type: 'player.get', handle }),
-    games: (card, cursor, limit = 20) =>
-      ask<GamesPage>({ type: 'player.games', player_id: card.player.player_id, limit, ...(cursor ? { cursor } : {}) }).then((p) => ({ ...p, games: p.games ?? [] })),
+    games: (card, cursor, limit = 20, filter = {}) =>
+      ask<GamesPage>({ type: 'player.games', player_id: card.player.player_id, limit, ...(cursor ? { cursor } : {}), ...filter }).then((p) => ({ ...p, games: p.games ?? [] })),
     search: (prefix) => ask<{ players?: PlayerRef[] }>({ type: 'player.search', prefix }).then((p) => p.players ?? []),
     ranking: (cursor, limit = 50) =>
       ask<RankingPage>({ type: 'ranking.get', limit, ...(cursor ? { cursor } : {}) }).then((p) => ({ ...p, rows: p.rows ?? [] })),
+    ratingHistory: (card, pool, opts = {}) =>
+      ask<HistoryPage>({ type: 'rating.history', player_id: card.player.player_id, rating_pool: pool, ...opts }).then((p) => ({ ...p, points: p.points ?? [] })),
+    playerRanking: (card, includeHistory) => ask<RankingPlayer>({ type: 'ranking.player', player_id: card.player.player_id, include_history: includeHistory }),
+    tournaments: (card, cursor, limit = 20) =>
+      ask<TournamentsPage>({ type: 'tournament.player-history', player_id: card.player.player_id, limit, ...(cursor ? { cursor } : {}) }).then((p) => ({
+        ...p,
+        tournaments: p.tournaments ?? [],
+      })),
+    headToHead: (playerId, opponentId) => ask<HeadToHead>({ type: 'player.head-to-head', player_id: playerId, opponent_id: opponentId }),
   }
 }
 
@@ -106,10 +221,26 @@ async function get<T>(path: string, params: Record<string, string | undefined> =
 /** publicReader reads without signing in. */
 export const publicReader: Reader = {
   card: (handle) => get<CardPage>(`players/${encodeURIComponent(handle)}`),
-  games: (card, cursor, limit) =>
-    get<GamesPage>(`players/${encodeURIComponent(card.player.handle)}/games`, { cursor, limit: limit ? String(limit) : undefined }).then((p) => ({ ...p, games: p.games ?? [] })),
+  games: (card, cursor, limit, filter) =>
+    get<GamesPage>(`players/${encodeURIComponent(card.player.handle)}/games`, { cursor, limit: limit ? String(limit) : undefined, ...filterParams(filter) }).then((p) => ({
+      ...p,
+      games: p.games ?? [],
+    })),
   search: (prefix) => get<{ players?: PlayerRef[] }>('players', { prefix }).then((p) => p.players ?? []),
   ranking: (cursor, limit = 50) => get<RankingPage>('ranking', { cursor, limit: String(limit) }).then((p) => ({ ...p, rows: p.rows ?? [] })),
+  ratingHistory: (card, pool, opts = {}) =>
+    get<HistoryPage>(`players/${encodeURIComponent(card.player.handle)}/ratings/${pool.toLowerCase()}/history`, {
+      since: opts.since,
+      limit: opts.limit ? String(opts.limit) : undefined,
+      bucket: opts.bucket?.toLowerCase(),
+    }).then((p) => ({ ...p, points: p.points ?? [] })),
+  playerRanking: (card, includeHistory) =>
+    get<RankingPlayer>(`players/${encodeURIComponent(card.player.handle)}/ranking`, { include_history: includeHistory ? 'true' : undefined }),
+  tournaments: (card, cursor, limit = 20) =>
+    get<TournamentsPage>(`players/${encodeURIComponent(card.player.handle)}/tournaments`, { cursor, limit: String(limit) }).then((p) => ({
+      ...p,
+      tournaments: p.tournaments ?? [],
+    })),
 }
 
 /** notFound says the reply means "no such player or game". */
