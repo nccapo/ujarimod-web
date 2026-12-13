@@ -62,6 +62,20 @@ export function castleTarget(fen: string, from: string, to: string): string {
   return to
 }
 
+/** isPromotion says whether from→to is a legal pawn move onto the last rank. */
+export function isPromotion(fen: string, from: string, to: string): boolean {
+  try {
+    return new Chess(fen).moves({ square: from as never, verbose: true }).some((m) => m.to === to && !!m.promotion)
+  } catch {
+    return false
+  }
+}
+
+export type PromotionRole = 'q' | 'n' | 'r' | 'b'
+
+/** promotionRoles is the picker's order: the usual choice first. */
+export const promotionRoles: PromotionRole[] = ['q', 'n', 'r', 'b']
+
 const placement = (fen: string) => fen.split(' ')[0]
 
 /**

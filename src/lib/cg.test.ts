@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { castleTarget, checkOf, destsOf, lastMove, pieceCss, turnOf } from './cg'
+import { castleTarget, checkOf, destsOf, isPromotion, lastMove, pieceCss, turnOf } from './cg'
 import { pieceSets } from './pieces'
 
 const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -37,6 +37,17 @@ describe('ground helpers', () => {
     expect(lastMove(start, start)).toEqual([])
     expect(lastMove(null, e4)).toEqual([])
     expect(lastMove(start, '8/8/8/8/8/8/8/K6k w - - 0 1')).toEqual([])
+  })
+
+  it('spots a promotion only for a legal pawn move onto the last rank', () => {
+    const white = '8/4P3/8/8/8/8/k7/4K3 w - - 0 1'
+    expect(isPromotion(white, 'e7', 'e8')).toBe(true)
+    expect(isPromotion(white, 'e1', 'e2')).toBe(false)
+    expect(isPromotion(white, 'e7', 'd8')).toBe(false)
+    expect(isPromotion('4k3/8/8/8/8/8/3p4/K7 b - - 0 1', 'd2', 'd1')).toBe(true)
+    expect(isPromotion('3qk3/4P3/8/8/8/8/8/K7 w - - 0 1', 'e7', 'd8')).toBe(true)
+    expect(isPromotion(start, 'e2', 'e4')).toBe(false)
+    expect(isPromotion('not a fen', 'e7', 'e8')).toBe(false)
   })
 
   it('draws all twelve pieces of every set', () => {

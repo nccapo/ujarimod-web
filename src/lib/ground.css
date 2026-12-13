@@ -54,3 +54,27 @@
 .ujr-ground .cg-wrap coords.files coord { flex: 1 1 0; text-align: right; padding: 0 0.35em 0.3em 0; }
 .ujr-ground .cg-wrap coord.coord-light { color: var(--board-note-on-light, #52525B); }
 .ujr-ground .cg-wrap coord.coord-dark { color: var(--board-note-on-dark, #FFFFFF); }
+
+/* Promotion picker (lib/PromotionPicker.tsx): a dimmed board with the four
+   pieces in a column, round until hovered. */
+.ujr-promo {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  border-radius: var(--board-radius, var(--radius-md));
+  background: rgb(0 0 0 / 0.5);
+}
+.ujr-promo-piece {
+  position: absolute;
+  width: 12.5%;
+  height: 12.5%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #FFFFFF 25%, #B8B8B8 100%);
+  cursor: pointer;
+  transition: border-radius 120ms ease, background-color 120ms ease;
+}
+.ujr-promo-piece img { display: block; width: 100%; height: 100%; transform: scale(0.8); transition: transform 120ms ease; pointer-events: none; }
+.ujr-promo-piece:hover, .ujr-promo-piece:focus-visible { border-radius: 0; background: var(--board-promo-hover, #E8A33D); outline: none; }
+.ujr-promo-piece:hover img, .ujr-promo-piece:focus-visible img { transform: none; }
