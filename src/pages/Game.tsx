@@ -5,7 +5,8 @@ import type { Config } from '@lichess-org/chessground/config'
 import type { Key } from '@lichess-org/chessground/types'
 import { Link, useParams } from 'react-router-dom'
 import { Ground } from '../lib/Ground'
-import { castleTarget, cgColor, checkOf, destsOf, lastMove, turnOf } from '../lib/cg'
+import { castleTarget, cgColor, checkOf, destsOf, isPromotion, lastMove, turnOf, type PromotionRole } from '../lib/cg'
+import { PromotionPicker } from '../lib/PromotionPicker'
 import { glyphs, material } from '../lib/material'
 import { IconBolt, IconFlag, IconFlip, IconHalf, IconMedal, IconPodium } from '../shell/icons'
 import { Panel, Stage } from '../shell/Stage'
@@ -58,12 +59,15 @@ export function Game() {
   const [flipped, setFlipped] = useState(false)
   const [closedResult, setClosedResult] = useState(false)
   const [moved, setMoved] = useState<Key[]>([])
+  const [promoting, setPromoting] = useState<{ from: string; to: string } | null>(null)
   const snapRef = useRef<Snapshot | null>(null)
   const apiRef = useRef<Api | null>(null)
 
   const take = useCallback((s: Snapshot | undefined) => {
     const next = newer(snapRef.current, s)
     if (next !== snapRef.current) {
+      // A new position ends a promotion choice; a draw offer does not.
+      if (next?.fen !== snapRef.current?.fen) setPromoting(null)
       setMoved(lastMove(snapRef.current?.fen, next?.fen))
       snapRef.current = next
       setSnap(next)
@@ -172,12 +176,12 @@ export function Game() {
 
   // tryMove pre-checks a move with chess.js (only to stop an obviously
   // illegal one) and sends it; the server's snapshot stays the truth.
-  const tryMove = (from: string, to: string) => {
+  const tryMove = (from: string, to: string, promotion: PromotionRole = 'q') => {
     if (!snap || !myTurn || preview) return false
     const chess = new Chess(snap.fen)
     let move
     try {
-      move = chess.move({ from, to, promotion: 'q' })
+      move = chess.move({ from, to, promotion })
     } catch {
       return false
     }
@@ -186,11 +190,31 @@ export function Game() {
     return true
   }
 
+  // An undone move puts the whole board back: chessground passed the turn
+  // when the piece moved, so the position alone would leave it thinking it
+  // is the opponent's turn (a next move would become a premove). Called
+  // only from events, after this render's config exists.
+  const resetBoard = () => apiRef.current?.set(config)
+
   // The board moved the piece already; a move tryMove refuses goes back
-  // to the position shown. A king dropped on its rook castles.
-  const onBoardMove = (from: string, to: string) => {
+  // to the position shown. A king dropped on its rook castles. A pawn on
+  // the last rank waits for the picker, except a premove: no one is there
+  // to choose when it plays, so it becomes a queen.
+  const onBoardMove = (from: string, to: string, premove: boolean) => {
     const shown = preview ?? snap?.fen
-    if (shown && !tryMove(from, castleTarget(shown, from, to))) apiRef.current?.set({ fen: shown })
+    if (!shown) return
+    const target = castleTarget(shown, from, to)
+    if (!premove && isPromotion(shown, from, target)) return void setPromoting({ from, to: target })
+    if (!tryMove(from, target)) resetBoard()
+  }
+  const promote = (role: PromotionRole) => {
+    const p = promoting
+    setPromoting(null)
+    if (p && !tryMove(p.from, p.to, role)) resetBoard()
+  }
+  const cancelPromotion = () => {
+    setPromoting(null)
+    resetBoard()
   }
   // chessground keeps the callback it was given; the ref always holds this render's.
   const moveRef = useRef(onBoardMove)
@@ -201,9 +225,12 @@ export function Game() {
   const orientation = flipped ? (mine === 'white' ? 'black' : 'white') : mine
   // Moves and premoves only for a seated player in a running, unpaused game.
   const canPlay = !!snap && !!myColor && snap.status === 'GAME_STATUS_ACTIVE' && !paused(snap)
-  const dests = useMemo(() => (myTurn && !preview && snap ? destsOf(snap.fen) : new Map()), [myTurn, preview, snap])
+  // Keyed by the position, not the snapshot: a draw offer must not reset
+  // the board (it would undo a pawn waiting for the promotion picker).
+  const fen = snap?.fen
+  const dests = useMemo(() => (myTurn && !preview && fen ? destsOf(fen) : new Map()), [myTurn, preview, fen])
   // While a move is in flight the board shows it, so the turn passes and a premove can be set.
-  const last = useMemo(() => (preview && snap ? lastMove(snap.fen, preview) : moved), [preview, snap, moved])
+  const last = useMemo(() => (preview && fen ? lastMove(fen, preview) : moved), [preview, fen, moved])
 
   const config = useMemo<Config>(
     () => ({
@@ -220,7 +247,7 @@ export function Game() {
         color: canPlay ? mine : undefined,
         dests,
         showDests: true,
-        events: { after: (from: Key, to: Key) => moveRef.current(from, to) },
+        events: { after: (from: Key, to: Key, meta) => moveRef.current(from, to, meta.premove) },
       },
       premovable: { enabled: canPlay, showDests: true },
       draggable: { enabled: true, showGhost: true },
@@ -235,7 +262,10 @@ export function Game() {
     if (myTurn && !preview) apiRef.current?.playPremove()
   }, [snap?.game_version, myTurn, preview])
   useEffect(() => {
-    if (!canPlay) apiRef.current?.cancelPremove()
+    if (!canPlay) {
+      apiRef.current?.cancelPremove()
+      setPromoting(null)
+    }
   }, [canPlay])
 
   if (!snap) return <p className="muted sh-loading">{error || 'პარტია იტვირთება…'}</p>
@@ -283,7 +313,12 @@ export function Game() {
         top={barOf(top)}
         bottom={barOf(bottom)}
         board={
-          <Ground config={config} apiRef={apiRef} />
+          <>
+            <Ground config={config} apiRef={apiRef} />
+            {promoting && canPlay && myTurn && (
+              <PromotionPicker square={promoting.to} color={mine} orientation={orientation} onPick={promote} onCancel={cancelPromotion} />
+            )}
+          </>
         }
         overlay={
           finished && !closedResult ? (
