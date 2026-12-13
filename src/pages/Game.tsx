@@ -1,9 +1,14 @@
 import { Chess } from 'chess.js'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Chessboard } from 'react-chessboard'
+import { boardLook } from '../lib/board'
 import { Link, useParams } from 'react-router-dom'
+import { changed } from '../lib/lastMove'
+import { glyphs, material } from '../lib/material'
+import { IconBolt, IconFlag, IconFlip, IconHalf, IconMedal, IconPodium } from '../shell/icons'
+import { Panel, Stage } from '../shell/Stage'
 import { commandEnvelope, errorCode, type Msg } from '../lib/gateway'
-import { formatClock, newer, type Color, type Snapshot } from '../lib/chess'
+import { newer, type Color, type Snapshot } from '../lib/chess'
 import { useGateway, useSession } from '../lib/session'
 import { terminations } from '../lib/labels'
 import { seat as tournamentSeat, type Assignment } from '../lib/tournament'
@@ -13,7 +18,7 @@ import { ReportForm } from './FairPlay'
 type Seat = { color: Color | ''; opponent: string; tournament?: string }
 type Summary = { outcome: string; termination: string; opponent?: { player_id?: string }; finished_at?: string }
 
-const outcomes: Record<string, string> = { WIN: 'მოიგე! 🎉', DRAW: 'ფრე', LOSS: 'წააგე' }
+const outcomes: Record<string, string> = { WIN: 'შენ მოიგე!', DRAW: 'ფრე', LOSS: 'შენ წააგე' }
 const failures: Record<string, string> = {
   ERROR_CODE_ILLEGAL_MOVE: 'წესების საწინააღმდეგო სვლა.',
   ERROR_CODE_NOT_YOUR_TURN: 'შენი სვლა არ არის.',
@@ -47,11 +52,18 @@ export function Game() {
   const [myOffer, setMyOffer] = useState('')
   const [summary, setSummary] = useState<Summary | null>(null)
   const [reporting, setReporting] = useState(false)
+  const [resigning, setResigning] = useState(false)
+  const [flipped, setFlipped] = useState(false)
+  const [closedResult, setClosedResult] = useState(false)
+  const [moved, setMoved] = useState<string[]>([])
+  const [selected, setSelected] = useState('')
   const snapRef = useRef<Snapshot | null>(null)
 
   const take = useCallback((s: Snapshot | undefined) => {
     const next = newer(snapRef.current, s)
     if (next !== snapRef.current) {
+      setMoved(changed(snapRef.current?.fen, next?.fen))
+      setSelected('')
       snapRef.current = next
       setSnap(next)
       setReceived(Date.now())
@@ -109,6 +121,13 @@ export function Game() {
     return () => clearInterval(t)
   }, [])
 
+  // Resigning takes a second click within a few seconds (no browser dialog).
+  useEffect(() => {
+    if (!resigning) return
+    const t = setTimeout(() => setResigning(false), 4000)
+    return () => clearTimeout(t)
+  }, [resigning])
+
   const finished = snap?.status === 'GAME_STATUS_FINISHED' || snap?.status === 'GAME_STATUS_ABORTED'
 
   // The result comes from the read model, which follows the game shortly.
@@ -150,21 +169,59 @@ export function Game() {
   const myColor = seat.color
   const myTurn = !!snap && snap.status === 'GAME_STATUS_ACTIVE' && snap.side_to_move === myColor
 
-  const onDrop = ({ sourceSquare, targetSquare }: { sourceSquare: string; targetSquare: string | null }) => {
-    if (!snap || !targetSquare || !myTurn || preview) return false
+  // tryMove pre-checks a move with chess.js (only to stop an obviously
+  // illegal one) and sends it; the server's snapshot stays the truth.
+  const tryMove = (from: string, to: string) => {
+    if (!snap || !myTurn || preview) return false
     const chess = new Chess(snap.fen)
     let move
     try {
-      move = chess.move({ from: sourceSquare, to: targetSquare, promotion: 'q' })
+      move = chess.move({ from, to, promotion: 'q' })
     } catch {
       return false
     }
+    setSelected('')
     setPreview(chess.fen())
     void send('move', { uci: move.from + move.to + (move.promotion ?? '') }).finally(() => setPreview(null))
     return true
   }
 
-  if (!snap) return <p className="muted">{error || 'პარტია იტვირთება…'}</p>
+  const onDrop = ({ sourceSquare, targetSquare }: { sourceSquare: string; targetSquare: string | null }) =>
+    !!targetSquare && tryMove(sourceSquare, targetSquare)
+
+  // Click-to-move: a click on an own piece shows its moves, a click on one
+  // of them plays it, any other click clears the choice.
+  const targets = useMemo(() => {
+    if (!selected || !snap) return [] as { to: string; capture: boolean }[]
+    try {
+      return new Chess(snap.fen).moves({ square: selected as never, verbose: true }).map((m) => ({ to: m.to as string, capture: !!m.captured }))
+    } catch {
+      return []
+    }
+  }, [selected, snap])
+
+  const onSquareClick = ({ square, piece }: { square: string; piece: { pieceType: string } | null }) => {
+    if (selected && targets.some((t) => t.to === square)) return void tryMove(selected, square)
+    const mineColor = myColor === 'COLOR_BLACK' ? 'b' : 'w'
+    setSelected(myTurn && piece?.pieceType?.[0] === mineColor && square !== selected ? square : '')
+  }
+
+  const highlight = useMemo(() => {
+    const out: Record<string, CSSProperties> = {}
+    for (const sq of moved) out[sq] = { backgroundColor: 'var(--board-moved)' }
+    if (selected) out[selected] = { backgroundColor: 'var(--board-selected, rgba(255, 255, 51, 0.5))' }
+    for (const t of targets)
+      out[t.to] = {
+        ...out[t.to],
+        backgroundImage: t.capture
+          ? 'radial-gradient(circle, transparent 58%, rgba(0, 0, 0, 0.14) 60%)'
+          : 'radial-gradient(circle, rgba(0, 0, 0, 0.14) 16%, transparent 17%)',
+        cursor: 'pointer',
+      }
+    return out
+  }, [moved, selected, targets])
+
+  if (!snap) return <p className="muted sh-loading">{error || 'პარტია იტვირთება…'}</p>
 
   // A paused game's clocks are frozen: nothing runs until it resumes.
   const elapsed = snap.status === 'GAME_STATUS_ACTIVE' ? now - received : 0
@@ -172,84 +229,152 @@ export function Game() {
     const base = Number(c === 'COLOR_WHITE' ? snap.clocks?.white_remaining_ms : snap.clocks?.black_remaining_ms) || 0
     return base - (snap.side_to_move === c ? elapsed : 0)
   }
-  const bottom: Color = myColor === 'COLOR_BLACK' ? 'COLOR_BLACK' : 'COLOR_WHITE'
+  const mine: Color = myColor === 'COLOR_BLACK' ? 'COLOR_BLACK' : 'COLOR_WHITE'
+  const bottom: Color = flipped ? (mine === 'COLOR_WHITE' ? 'COLOR_BLACK' : 'COLOR_WHITE') : mine
   const top: Color = bottom === 'COLOR_WHITE' ? 'COLOR_BLACK' : 'COLOR_WHITE'
   const offer = snap.open_draw_offer_id ?? ''
   const theirOffer = !!offer && offer !== myOffer
-  const name = (c: Color) => (c === myColor ? me?.handle : opponent || 'მეტოქე')
-
-  const Clock = ({ c }: { c: Color }) => (
-    <div className={`player ${snap.side_to_move === c && !finished ? 'active' : ''}`}>
-      <span>{c === 'COLOR_WHITE' ? '♔' : '♚'} {name(c)}</span>
-      <span className={`clock ${clock(c) < 10_000 ? 'low' : ''}`}>{formatClock(clock(c))}</span>
-    </div>
+  const running = snap.status === 'GAME_STATUS_ACTIVE'
+  const mat = material(snap.fen)
+  const taken = (c: Color) => {
+    const m = c === 'COLOR_WHITE' ? mat.white : mat.black
+    return m.captured.length ? (
+      <span className="st-captured" aria-label={`აყვანილი: ${m.captured.length}`}>
+        <span className={c === 'COLOR_WHITE' ? 'is-black-pieces' : 'is-white-pieces'}>{glyphs(m.captured)}</span>
+        {m.lead > 0 && <b>+{m.lead}</b>}
+      </span>
+    ) : c === 'COLOR_WHITE' ? 'თეთრები' : 'შავები'
+  }
+  const barOf = (c: Color) => ({
+    handle: c === myColor ? me?.handle : opponent || undefined,
+    label: c === myColor ? me?.handle : 'მეტოქე',
+    note: taken(c),
+    thinking: running && !finished && snap.side_to_move === c && c !== myColor,
+    clock: { ms: clock(c), side: c === 'COLOR_WHITE' ? ('white' as const) : ('black' as const), running: running && snap.side_to_move === c },
+  })
+  const result = summary ? (outcomes[summary.outcome] ?? 'პარტია დასრულდა') : 'პარტია დასრულდა'
+  const tone = snap.status === 'GAME_STATUS_ABORTED' ? 'neutral' : summary?.outcome === 'WIN' ? 'win' : summary?.outcome === 'LOSS' ? 'loss' : 'neutral'
+  const again = seat.tournament ? (
+    <Link className="sh-btn sh-btn-primary sh-btn-lg sh-btn-block" to={`/tournament/${seat.tournament}`}>ტურნირში დაბრუნება</Link>
+  ) : (
+    <Link className="sh-btn sh-btn-primary sh-btn-lg sh-btn-block" to="/play/online">ახალი პარტია</Link>
   )
 
   return (
-    <div className="game">
-      {paused(snap) && <div className="banner paused-banner" role="status">{PausedText}</div>}
-      <div className="board-col">
-        <Clock c={top} />
-        <div className="board">
+    <>
+      {paused(snap) && <div className="sh-banner is-warning" role="status">{PausedText}</div>}
+      <Stage
+        top={barOf(top)}
+        bottom={barOf(bottom)}
+        board={
           <Chessboard
             options={{
+              ...boardLook,
               id: `game-${id}`,
               position: preview ?? snap.fen,
               boardOrientation: bottom === 'COLOR_BLACK' ? 'black' : 'white',
               allowDragging: myTurn && !preview,
               onPieceDrop: onDrop,
+              onPieceDrag: () => setSelected(''),
+              onSquareClick,
+              squareStyles: highlight,
             }}
           />
-        </div>
-        <Clock c={bottom} />
-      </div>
-      <aside className="card side">
-        {finished ? (
-          <>
-            {snap.status === 'GAME_STATUS_ABORTED' ? (
-              <h2>პარტია გაუქმდა</h2>
-            ) : (
-              <h2>{summary ? (outcomes[summary.outcome] ?? 'პარტია დასრულდა') : 'პარტია დასრულდა'}</h2>
-            )}
-            {summary && <p>{terminations[summary.termination] ?? ''}</p>}
-            {snap.status === 'GAME_STATUS_FINISHED' && <Link to={`/game/${id}/moves`}>სვლები და PGN</Link>}
-            {snap.status === 'GAME_STATUS_FINISHED' && (seat.opponent || summary?.opponent?.player_id) && (
-              reporting ? (
-                <ReportForm gameId={id} accusedId={seat.opponent || summary!.opponent!.player_id!} onClose={() => setReporting(false)} />
-              ) : (
-                <button className="link" onClick={() => setReporting(true)}>საჩივარი მეტოქეზე</button>
-              )
-            )}
-            {seat.tournament ? (
-              <Link className="button" to={`/tournament/${seat.tournament}`}>ტურნირში დაბრუნება</Link>
-            ) : (
-              <Link className="button" to="/play">ახალი პარტია</Link>
-            )}
-          </>
-        ) : snap.status === 'GAME_STATUS_ACTIVE' ? (
-          <>
-            <p>{myTurn ? 'შენი სვლაა' : 'მეტოქე ფიქრობს…'}</p>
-            {theirOffer ? (
-              <div className="row">
-                <span>მეტოქე ფრეს გთავაზობს</span>
-                <button onClick={() => void send('accept-draw', { offer_id: offer })}>თანხმობა</button>
-                <button className="secondary" onClick={() => void send('decline-draw', { offer_id: offer })}>უარი</button>
+        }
+        overlay={
+          finished && !closedResult ? (
+            <div className="st-overlay" role="dialog" aria-label={result}>
+              <div className={`st-result is-${tone}`}>
+                <button type="button" className="st-result-close" aria-label="დახურვა" onClick={() => setClosedResult(true)}>×</button>
+                <div className="st-result-head">
+                  {tone === 'win' && <IconMedal size={44} />}
+                  <h2>{snap.status === 'GAME_STATUS_ABORTED' ? 'პარტია გაუქმდა' : result}</h2>
+                  {summary && <p>{terminations[summary.termination] ?? ''}</p>}
+                </div>
+                <div className="st-result-body">
+                  {again}
+                  {snap.status === 'GAME_STATUS_FINISHED' && (
+                    <Link className="sh-btn sh-btn-glass sh-btn-block" to={`/game/${id}/moves`}>სვლები და PGN</Link>
+                  )}
+                </div>
               </div>
-            ) : (
-              <button className="secondary" disabled={!!offer} onClick={() => void send('offer-draw')}>
-                {offer ? 'ფრე შეთავაზებულია' : 'ფრეს შეთავაზება'}
-              </button>
-            )}
-            <button className="danger" onClick={() => confirm('ნამდვილად ნებდები?') && void send('resign')}>დანებება</button>
-          </>
-        ) : paused(snap) ? (
-          <p>პარტია შეჩერებულია. ყველა მოქმედება გაგრძელებამდე მიუწვდომელია.</p>
-        ) : (
-          <p>პარტია იწყება…</p>
-        )}
-        {error && <p className="error">{error}</p>}
-        <p className="muted small">სვლა #{Math.floor((snap.ply ?? 0) / 2) + 1}</p>
-      </aside>
-    </div>
+            </div>
+          ) : undefined
+        }
+        panel={
+          <Panel title={finished ? 'პარტია დასრულდა' : 'პარტია'} icon={IconBolt}>
+            <div className="gm">
+              {finished ? (
+                <>
+                  <div className={`gm-status is-${tone}`}>
+                    <b>{snap.status === 'GAME_STATUS_ABORTED' ? 'პარტია გაუქმდა' : result}</b>
+                    {summary && <span>{terminations[summary.termination] ?? ''}</span>}
+                  </div>
+                  {again}
+                  {snap.status === 'GAME_STATUS_FINISHED' && (
+                    <Link className="sh-btn sh-btn-glass sh-btn-block" to={`/game/${id}/moves`}>სვლები და PGN</Link>
+                  )}
+                  <Link className="sh-btn sh-btn-glass sh-btn-block" to="/leaderboard"><IconPodium size={22} /> რეიტინგების ცხრილი</Link>
+                  {snap.status === 'GAME_STATUS_FINISHED' && (seat.opponent || summary?.opponent?.player_id) && (
+                    reporting ? (
+                      <div className="gm-report">
+                        <ReportForm gameId={id} accusedId={seat.opponent || summary!.opponent!.player_id!} onClose={() => setReporting(false)} />
+                      </div>
+                    ) : (
+                      <button type="button" className="gm-link" onClick={() => setReporting(true)}>საჩივარი მეტოქეზე</button>
+                    )
+                  )}
+                </>
+              ) : running ? (
+                <>
+                  <div className={`gm-status ${myTurn ? 'is-turn' : ''}`} role="status" aria-live="polite">
+                    <span className="gm-dot" aria-hidden />
+                    <b>{myTurn ? 'შენი სვლაა' : 'მეტოქე ფიქრობს…'}</b>
+                    <span>სვლა #{Math.floor((snap.ply ?? 0) / 2) + 1}</span>
+                  </div>
+                  {theirOffer && (
+                    <div className="gm-offer" role="alert">
+                      <span><IconHalf size={22} /> მეტოქე ფრეს გთავაზობს</span>
+                      <div className="gm-row">
+                        <button type="button" className="sh-btn sh-btn-primary" onClick={() => void send('accept-draw', { offer_id: offer })}>თანხმობა</button>
+                        <button type="button" className="sh-btn sh-btn-glass" onClick={() => void send('decline-draw', { offer_id: offer })}>უარი</button>
+                      </div>
+                    </div>
+                  )}
+                  <div className="gm-row">
+                    {!theirOffer && (
+                      <button type="button" className="sh-btn sh-btn-glass sh-btn-lg" disabled={!!offer} onClick={() => void send('offer-draw')}>
+                        <IconHalf size={22} /> {offer ? 'ფრე შეთავაზებულია' : 'ფრე'}
+                      </button>
+                    )}
+                    {resigning ? (
+                      <button type="button" className="sh-btn sh-btn-danger sh-btn-lg" onClick={() => (setResigning(false), void send('resign'))}>
+                        <IconFlag size={20} /> დაადასტურე
+                      </button>
+                    ) : (
+                      <button type="button" className="sh-btn sh-btn-glass sh-btn-lg" onClick={() => setResigning(true)}>
+                        <IconFlag size={20} /> დანებება
+                      </button>
+                    )}
+                  </div>
+                  {resigning && <p className="pn-muted">დააჭირე „დაადასტურე“-ს დანებებისთვის.</p>}
+                </>
+              ) : paused(snap) ? (
+                <p className="pn-note">პარტია შეჩერებულია. ყველა მოქმედება გაგრძელებამდე მიუწვდომელია.</p>
+              ) : (
+                <div className="gm-status" role="status"><span className="gm-dot" aria-hidden /><b>პარტია იწყება…</b></div>
+              )}
+              {error && <p className="pn-error" role="alert">{error}</p>}
+              <div className="gm-tools">
+                <button type="button" className="gm-tool" onClick={() => setFlipped((f) => !f)} title="დაფის შემობრუნება" aria-label="დაფის შემობრუნება">
+                  <IconFlip size={20} />
+                </button>
+                {seat.tournament && <Link to={`/tournament/${seat.tournament}`} className="gm-link">ტურნირის გვერდი</Link>}
+              </div>
+            </div>
+          </Panel>
+        }
+      />
+    </>
   )
 }

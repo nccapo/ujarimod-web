@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Chessboard } from 'react-chessboard'
+import { boardLook } from '../lib/board'
 import { Link, useParams } from 'react-router-dom'
 import { poolLabel } from '../lib/chess'
 import { errorCode } from '../lib/gateway'
@@ -83,7 +84,7 @@ export function GameRecord() {
       <div className="board-col">
         <div className="player"><span>{mine === 'white' ? '♚' : '♔'} {mine === 'white' ? <Link to={`/player/${black}`}>{black}</Link> : <Link to={`/player/${white}`}>{white}</Link>}</span></div>
         <div className="board">
-          <Chessboard options={{ id: `record-${id}`, position: fen, boardOrientation: mine, allowDragging: false }} />
+          <Chessboard options={{ ...boardLook, id: `record-${id}`, position: fen, boardOrientation: mine, allowDragging: false }} />
         </div>
         <div className="player"><span>{mine === 'white' ? '♔' : '♚'} {mine === 'white' ? <Link to={`/player/${white}`}>{white}</Link> : <Link to={`/player/${black}`}>{black}</Link>}</span></div>
         <div className="row nav-moves">

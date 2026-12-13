@@ -7,8 +7,11 @@ import { useGateway } from '../lib/session'
 type Page = InboxState & { items?: InboxItem[] }
 type Prefs = { optional_email?: boolean; version?: string }
 
-/** InboxBadge is the header link with the unread count. */
-export function InboxBadge() {
+/**
+ * useInboxBadge is the unread count as the badge text ("" when none), kept
+ * up to date from notification.inbox and the notification.changed hint.
+ */
+export function useInboxBadge(): string {
   const gw = useGateway()
   const [state, setState] = useState<InboxState | null>(null)
   const ref = useRef<InboxState | null>(null)
@@ -35,7 +38,12 @@ export function InboxBadge() {
     }
   }, [gw])
 
-  const b = badge(state?.unread_count)
+  return badge(state?.unread_count)
+}
+
+/** InboxBadge is a link to the inbox with the unread count. */
+export function InboxBadge() {
+  const b = useInboxBadge()
   return (
     <NavLink to="/inbox" className="inbox-link" aria-label={b ? `შეტყობინებები, ${b} წაუკითხავი` : 'შეტყობინებები'}>
       🔔{b && <span className="badge">{b}</span>}

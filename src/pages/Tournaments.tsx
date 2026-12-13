@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { command, errorCode, type Gateway } from '../lib/gateway'
-import { poolLabel, pools } from '../lib/chess'
+import { poolLabel } from '../lib/chess'
 import { categories } from '../lib/labels'
 import { useHandles } from '../lib/players'
 import { useGateway, useSession } from '../lib/session'
@@ -44,7 +44,7 @@ const failures: Record<string, string> = {
   ERROR_CODE_VERSION_CONFLICT: 'ტურნირი ამასობაში შეიცვალა — ნაჩვენებია ახალი მდგომარეობა, სცადე თავიდან.',
   OVERLOADED: 'სერვერი გადატვირთულია, სცადე მოგვიანებით.',
 }
-const failure = (c: string) => failures[c] ?? `შეცდომა: ${c}`
+export const failure = (c: string) => failures[c] ?? `შეცდომა: ${c}`
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('ka-GE', { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 const control = (t: Tournament) => poolLabel(t.time_control?.initial_ms ?? 0, t.time_control?.increment_ms ?? 0)
 
@@ -156,103 +156,8 @@ export function Tournaments() {
           </tbody>
         </table>
       )}
-      {me?.roles?.includes('admin') && <CreateTournament />}
+      {me?.roles?.includes('admin') && <p className="muted"><Link to="/admin/tournaments?create=1">ტურნირის შექმნა</Link> — ადმინ პანელში.</p>}
     </div>
-  )
-}
-
-// Local time for a datetime-local input, 25 minutes ahead (minimum lead time
-// is the server's: UJR_TOURNAMENT_MIN_LEAD_TIME).
-function defaultStart() {
-  const d = new Date(Date.now() + 25 * 60_000)
-  d.setSeconds(0, 0)
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
-}
-
-// The categories an admin can create in release 2 (Christmas Cup needs the
-// knockout, later); Tournament checks them again.
-const createCategories = [
-  { value: 'OPEN_100', label: 'Open 100' },
-  { value: 'MASTERS', label: 'Masters' },
-  { value: 'GRAND_SLAM', label: 'Grand Slam' },
-  { value: 'CHALLENGER', label: 'Challenger' },
-] as const
-type CreateCategory = (typeof createCategories)[number]['value']
-const seriesPattern = '[a-z][a-z0-9\\-]{1,39}'
-const validSeries = (s: string) => /^[a-z][a-z0-9-]{1,39}$/.test(s.trim())
-
-function CreateTournament() {
-  const gw = useGateway()
-  const nav = useNavigate()
-  const [name, setName] = useState('')
-  const [pool, setPool] = useState(3)
-  const [rounds, setRounds] = useState(5)
-  const [start, setStart] = useState(defaultStart)
-  const [pause, setPause] = useState('')
-  const [category, setCategory] = useState<CreateCategory>('OPEN_100')
-  const [series, setSeries] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    setBusy(true)
-    setError('')
-    const p = pools[pool]
-    const r = await command(gw, {
-      type: 'tournament.create',
-      name: name.trim(),
-      pool: { initial_ms: p.initial_ms, increment_ms: p.increment_ms },
-      rounds,
-      starts_at: new Date(start).toISOString(),
-      ...(pause ? { round_pause_ms: Number(pause) * 60_000 } : {}),
-      category,
-      ...(category === 'CHALLENGER' ? {} : { series_id: series.trim() }),
-    })
-    setBusy(false)
-    if (!r) return setError('კავშირი შეწყდა — შეამოწმე სია, სანამ თავიდან სცდი.')
-    const c = errorCode(r)
-    if (c) return setError(failure(c))
-    const t = (r.payload as { tournament?: Tournament }).tournament
-    if (t) nav(`/tournament/${t.tournament_id}`)
-  }
-
-  return (
-    <form className="card create" onSubmit={(e) => void submit(e)}>
-      <h2>ახალი ტურნირი (ადმინისტრატორი)</h2>
-      <label>სახელი<input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <div className="row">
-        <label>კონტროლი
-          <select value={pool} onChange={(e) => setPool(Number(e.target.value))}>
-            {pools.map((p, i) => <option key={i} value={i}>{poolLabel(p.initial_ms, p.increment_ms)} · {p.category}</option>)}
-          </select>
-        </label>
-        <label>ტურები<input type="number" min={1} max={20} value={rounds} onChange={(e) => setRounds(Number(e.target.value))} /></label>
-        <label>პაუზა ტურებს შორის, წთ<input type="number" min={0} max={30} placeholder="ნაგულისხმევი" value={pause} onChange={(e) => setPause(e.target.value)} /></label>
-      </div>
-      <div className="row">
-        <label>კატეგორია
-          <select value={category} onChange={(e) => setCategory(e.target.value as CreateCategory)}>
-            {createCategories.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-          </select>
-        </label>
-        {category !== 'CHALLENGER' && (
-          <label>სერია
-            <input required pattern={seriesPattern} maxLength={40} placeholder="მაგ. kalanda" value={series}
-              onChange={(e) => setSeries(e.target.value.toLowerCase())} />
-          </label>
-        )}
-      </div>
-      <small>
-        {category === 'CHALLENGER'
-          ? 'Challenger-ს სერია არ აქვს; მისი ქულები 365 დღეში იწურება.'
-          : 'ერთი სერიის მომდევნო გათამაშება წინა გათამაშების ქულებს ჩაანაცვლებს (მაგ. kalanda, rtveli, birthday-masters). სახელის ან თარიღის შეცვლისას აირჩიე ის სერია, რომელსაც ტურნირი ანაცვლებს.'}
-      </small>
-      <label>დაწყება<input type="datetime-local" required value={start} onChange={(e) => setStart(e.target.value)} /></label>
-      <small>რეგისტრაცია იხურება დაწყებამდე 15 წუთით ადრე.</small>
-      <button disabled={busy || !name.trim() || (category !== 'CHALLENGER' && !validSeries(series))}>{busy ? 'იქმნება…' : 'შექმნა'}</button>
-      {error && <p className="error">{error}</p>}
-    </form>
   )
 }
 

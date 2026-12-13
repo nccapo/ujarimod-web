@@ -29,7 +29,7 @@ function useStep() {
     const n = next(step)
     if (n.kind === 'done' && step.status === 'signed_in') {
       await signIn(step)
-      nav('/play', { replace: true })
+      nav('/home', { replace: true })
     } else if (n.kind === 'signup') {
       nav('/login/signup', { replace: true, state: n })
     } else if (n.kind === 'totp') {
@@ -78,7 +78,7 @@ export function Login() {
   useEffect(() => {
     if (location.hash) history.replaceState(null, '', location.pathname)
   }, [])
-  if (me) return <Navigate to="/play" replace />
+  if (me) return <Navigate to="/home" replace />
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true)
@@ -378,7 +378,7 @@ export function GoogleDone() {
   const [error, setError] = useState('')
   useEffect(() => {
     resume()
-      .then(() => nav('/play', { replace: true }))
+      .then(() => nav('/home', { replace: true }))
       .catch((e) => setError(errorText(e)))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -424,7 +424,7 @@ export function VerifyEmail() {
       {state === 'working' && <p>ვამოწმებთ…</p>}
       {state === 'ok' && <p>ელფოსტა დადასტურდა. მადლობა!</p>}
       {state === 'failed' && <p className="error">{error}</p>}
-      <Link className="button" to={me ? '/play' : '/login'}>
+      <Link className="button" to={me ? '/home' : '/login'}>
         გაგრძელება
       </Link>
     </div>
