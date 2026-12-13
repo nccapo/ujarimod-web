@@ -39,9 +39,9 @@
   }
 }
 :root {
-  --font-sans: 'Inter', 'Noto Sans Georgian', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-ka: 'Noto Sans Georgian', 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-sans: 'BPG Banner Caps', 'Inter', 'Noto Sans Georgian', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-ka: 'BPG Banner Caps', 'Noto Sans Georgian', 'Inter', system-ui, sans-serif;
+  --font-mono: 'BPG Banner Caps', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --text-xs: 12px; --text-sm: 14px; --text-base: 16px; --text-lg: 20px; --text-2xl: 24px; --text-3xl: 32px;
   --weight-regular: 400; --weight-medium: 500; --weight-semibold: 600;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px; --space-8: 32px; --space-12: 48px;
