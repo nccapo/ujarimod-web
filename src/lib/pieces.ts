@@ -1,10 +1,10 @@
-import { createElement, useSyncExternalStore, type CSSProperties } from 'react'
-import type { PieceRenderObject } from 'react-chessboard'
+import { useSyncExternalStore } from 'react'
 
 // The person's piece set, kept in this browser like the theme (OPEN-W01:
 // a trial of free sets before the final style is chosen). Licenses and
-// sources: src/assets/pieces/README.md. "cburnett" is the drawing
-// react-chessboard ships, so it stays the default look.
+// sources: src/assets/pieces/README.md. "cburnett" is the classic lichess
+// drawing and the default look. The board draws them through CSS
+// (lib/cg.ts pieceCss); other places use pieceUrl.
 
 export type PieceSet = 'cburnett' | 'fantasy'
 
@@ -77,15 +77,3 @@ export function usePieceSet() {
   const set = useSyncExternalStore(subscribe, snapshot, () => 'cburnett' as PieceSet)
   return { set, pick: pickPieceSet }
 }
-
-const imgStyle: CSSProperties = { display: 'block', width: '100%', height: '100%', pointerEvents: 'none', userSelect: 'none' }
-
-function PieceImage({ code, svgStyle }: { code: string; svgStyle?: CSSProperties }) {
-  const { set } = usePieceSet()
-  return createElement('img', { src: pieceUrl(set, code), alt: '', draggable: false, style: { ...imgStyle, ...svgStyle } })
-}
-
-/** pieceRender draws every piece from the chosen set; it follows a change at once. */
-export const pieceRender: PieceRenderObject = Object.fromEntries(
-  pieceCodes.map((code) => [code, (props?: { svgStyle?: CSSProperties }) => createElement(PieceImage, { code, svgStyle: props?.svgStyle })]),
-)
