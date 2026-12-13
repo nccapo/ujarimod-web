@@ -2,7 +2,7 @@
 
 First version of the Ujarimod web client: passwordless sign-in (an emailed code or magic link, or Google), choosing a handle and, in the closed beta, entering an invitation code on the first login, a TOTP step for every account with a role (an Organizer sets it up at login), the Friendly queue, playing a game on a board with clocks, draw offers and resignation, player profiles with recent games, the leaderboard, Swiss tournaments (list, detail, register/withdraw, pairings, standings, the player's current tournament game; an admin can create one) the notifications inbox with the optional-email preference, the Ujarimod Ranking table and a player's points breakdown, a finished game's move list with PGN download, a public (signed-out) player card and handle search, and draft rules, privacy and terms pages. Georgian UI. Design notes: Bible `web-client.md`.
 
-Stack: Vite 7, React 19, TypeScript, React Router 7, [react-chessboard](https://github.com/Clariity/react-chessboard) (MIT) for the board and [chess.js](https://github.com/jhlywa/chess.js) (BSD-2) to check a move locally before it is sent. The server stays the authority: every move goes to Game through the Gateway, and the board always shows the newest snapshot by `game_version`.
+Stack: Vite 7, React 19, TypeScript, React Router 7, [chessground](https://github.com/lichess-org/chessground) (GPL-3.0) for the live game board (`src/lib/Ground.tsx`: click or drag moves, premoves, arrows, last-move and check highlights), [react-chessboard](https://github.com/Clariity/react-chessboard) (MIT) for the other boards until they move over, and [chess.js](https://github.com/jhlywa/chess.js) (BSD-2) to check a move locally before it is sent. The server stays the authority: every move goes to Game through the Gateway, and the board always shows the newest snapshot by `game_version`.
 
 ## License
 
@@ -51,4 +51,4 @@ CI (`.github/workflows/ci.yml`) runs `npm ci`, the typecheck, the tests and the 
 
 ## Not yet
 
-English UI, spectating, game history replay, Fair Play reports in the UI, tournament cancel for admins, premoves, sound, mobile layout polish, analysis (Browser Analysis).
+English UI, spectating, game history replay, Fair Play reports in the UI, tournament cancel for admins, a promotion picker (a pawn always becomes a queen), sound, mobile layout polish, analysis (Browser Analysis).

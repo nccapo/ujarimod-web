@@ -1,9 +1,11 @@
 import { Chess } from 'chess.js'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Chessboard } from 'react-chessboard'
-import { boardLook } from '../lib/board'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Api } from '@lichess-org/chessground/api'
+import type { Config } from '@lichess-org/chessground/config'
+import type { Key } from '@lichess-org/chessground/types'
 import { Link, useParams } from 'react-router-dom'
-import { changed } from '../lib/lastMove'
+import { Ground } from '../lib/Ground'
+import { castleTarget, cgColor, checkOf, destsOf, lastMove, turnOf } from '../lib/cg'
 import { glyphs, material } from '../lib/material'
 import { IconBolt, IconFlag, IconFlip, IconHalf, IconMedal, IconPodium } from '../shell/icons'
 import { Panel, Stage } from '../shell/Stage'
@@ -55,15 +57,14 @@ export function Game() {
   const [resigning, setResigning] = useState(false)
   const [flipped, setFlipped] = useState(false)
   const [closedResult, setClosedResult] = useState(false)
-  const [moved, setMoved] = useState<string[]>([])
-  const [selected, setSelected] = useState('')
+  const [moved, setMoved] = useState<Key[]>([])
   const snapRef = useRef<Snapshot | null>(null)
+  const apiRef = useRef<Api | null>(null)
 
   const take = useCallback((s: Snapshot | undefined) => {
     const next = newer(snapRef.current, s)
     if (next !== snapRef.current) {
-      setMoved(changed(snapRef.current?.fen, next?.fen))
-      setSelected('')
+      setMoved(lastMove(snapRef.current?.fen, next?.fen))
       snapRef.current = next
       setSnap(next)
       setReceived(Date.now())
@@ -180,46 +181,62 @@ export function Game() {
     } catch {
       return false
     }
-    setSelected('')
     setPreview(chess.fen())
     void send('move', { uci: move.from + move.to + (move.promotion ?? '') }).finally(() => setPreview(null))
     return true
   }
 
-  const onDrop = ({ sourceSquare, targetSquare }: { sourceSquare: string; targetSquare: string | null }) =>
-    !!targetSquare && tryMove(sourceSquare, targetSquare)
-
-  // Click-to-move: a click on an own piece shows its moves, a click on one
-  // of them plays it, any other click clears the choice.
-  const targets = useMemo(() => {
-    if (!selected || !snap) return [] as { to: string; capture: boolean }[]
-    try {
-      return new Chess(snap.fen).moves({ square: selected as never, verbose: true }).map((m) => ({ to: m.to as string, capture: !!m.captured }))
-    } catch {
-      return []
-    }
-  }, [selected, snap])
-
-  const onSquareClick = ({ square, piece }: { square: string; piece: { pieceType: string } | null }) => {
-    if (selected && targets.some((t) => t.to === square)) return void tryMove(selected, square)
-    const mineColor = myColor === 'COLOR_BLACK' ? 'b' : 'w'
-    setSelected(myTurn && piece?.pieceType?.[0] === mineColor && square !== selected ? square : '')
+  // The board moved the piece already; a move tryMove refuses goes back
+  // to the position shown. A king dropped on its rook castles.
+  const onBoardMove = (from: string, to: string) => {
+    const shown = preview ?? snap?.fen
+    if (shown && !tryMove(from, castleTarget(shown, from, to))) apiRef.current?.set({ fen: shown })
   }
+  // chessground keeps the callback it was given; the ref always holds this render's.
+  const moveRef = useRef(onBoardMove)
+  moveRef.current = onBoardMove
 
-  const highlight = useMemo(() => {
-    const out: Record<string, CSSProperties> = {}
-    for (const sq of moved) out[sq] = { backgroundColor: 'var(--board-moved)' }
-    if (selected) out[selected] = { backgroundColor: 'var(--board-selected, rgba(255, 255, 51, 0.5))' }
-    for (const t of targets)
-      out[t.to] = {
-        ...out[t.to],
-        backgroundImage: t.capture
-          ? 'radial-gradient(circle, transparent 58%, rgba(0, 0, 0, 0.14) 60%)'
-          : 'radial-gradient(circle, rgba(0, 0, 0, 0.14) 16%, transparent 17%)',
-        cursor: 'pointer',
-      }
-    return out
-  }, [moved, selected, targets])
+  const shown = preview ?? snap?.fen
+  const mine = cgColor(myColor === 'COLOR_BLACK' ? 'COLOR_BLACK' : 'COLOR_WHITE')
+  const orientation = flipped ? (mine === 'white' ? 'black' : 'white') : mine
+  // Moves and premoves only for a seated player in a running, unpaused game.
+  const canPlay = !!snap && !!myColor && snap.status === 'GAME_STATUS_ACTIVE' && !paused(snap)
+  const dests = useMemo(() => (myTurn && !preview && snap ? destsOf(snap.fen) : new Map()), [myTurn, preview, snap])
+  // While a move is in flight the board shows it, so the turn passes and a premove can be set.
+  const last = useMemo(() => (preview && snap ? lastMove(snap.fen, preview) : moved), [preview, snap, moved])
+
+  const config = useMemo<Config>(
+    () => ({
+      fen: shown,
+      orientation,
+      turnColor: shown ? turnOf(shown) : 'white',
+      check: shown ? checkOf(shown) : false,
+      lastMove: last.length ? last : undefined,
+      coordinates: true,
+      ranksPosition: 'left',
+      animation: { enabled: true, duration: 200 },
+      movable: {
+        free: false,
+        color: canPlay ? mine : undefined,
+        dests,
+        showDests: true,
+        events: { after: (from: Key, to: Key) => moveRef.current(from, to) },
+      },
+      premovable: { enabled: canPlay, showDests: true },
+      draggable: { enabled: true, showGhost: true },
+      drawable: { enabled: true, visible: true },
+    }),
+    [shown, orientation, last, canPlay, mine, dests],
+  )
+
+  // A premove plays as soon as the server says it is our turn. The board
+  // (a child) has applied the new position and moves by then.
+  useEffect(() => {
+    if (myTurn && !preview) apiRef.current?.playPremove()
+  }, [snap?.game_version, myTurn, preview])
+  useEffect(() => {
+    if (!canPlay) apiRef.current?.cancelPremove()
+  }, [canPlay])
 
   if (!snap) return <p className="muted sh-loading">{error || 'პარტია იტვირთება…'}</p>
 
@@ -229,8 +246,7 @@ export function Game() {
     const base = Number(c === 'COLOR_WHITE' ? snap.clocks?.white_remaining_ms : snap.clocks?.black_remaining_ms) || 0
     return base - (snap.side_to_move === c ? elapsed : 0)
   }
-  const mine: Color = myColor === 'COLOR_BLACK' ? 'COLOR_BLACK' : 'COLOR_WHITE'
-  const bottom: Color = flipped ? (mine === 'COLOR_WHITE' ? 'COLOR_BLACK' : 'COLOR_WHITE') : mine
+  const bottom: Color = orientation === 'black' ? 'COLOR_BLACK' : 'COLOR_WHITE'
   const top: Color = bottom === 'COLOR_WHITE' ? 'COLOR_BLACK' : 'COLOR_WHITE'
   const offer = snap.open_draw_offer_id ?? ''
   const theirOffer = !!offer && offer !== myOffer
@@ -267,19 +283,7 @@ export function Game() {
         top={barOf(top)}
         bottom={barOf(bottom)}
         board={
-          <Chessboard
-            options={{
-              ...boardLook,
-              id: `game-${id}`,
-              position: preview ?? snap.fen,
-              boardOrientation: bottom === 'COLOR_BLACK' ? 'black' : 'white',
-              allowDragging: myTurn && !preview,
-              onPieceDrop: onDrop,
-              onPieceDrag: () => setSelected(''),
-              onSquareClick,
-              squareStyles: highlight,
-            }}
-          />
+          <Ground config={config} apiRef={apiRef} />
         }
         overlay={
           finished && !closedResult ? (
