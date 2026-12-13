@@ -1,0 +1,49 @@
+/* Analysis page (browser Stockfish). Panel parts only; the board and the
+   player bars are the shared Stage. */
+
+.an { display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
+.an-muted { margin: 0; color: var(--sh-text-3); font: 13px/1.45 var(--sh-ka); }
+.an-box { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; background: var(--sh-raise); }
+
+.an-head { display: flex; align-items: center; gap: 10px; }
+.an-eval { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.an-score { color: var(--sh-ink); font: 800 22px/1 var(--sh-mono); font-variant-numeric: tabular-nums; }
+.an-status { color: var(--sh-text-3); font: 12.5px var(--sh-ka); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shell .sh-btn.an-small { height: 34px; padding: 0 12px; border-radius: 10px; font-size: 13px; gap: 6px; }
+
+/* White's share from the left: the light part is White. */
+.an-bar { height: 10px; border-radius: 5px; overflow: hidden; background: #2b2722; box-shadow: inset 0 0 0 1px var(--sh-line-2); }
+.an-bar > span { display: block; height: 100%; background: #f3ecdf; transition: width .35s var(--sh-ease); }
+
+.an-modes { display: flex; gap: 6px; }
+.shell .an-mode { flex: 1; height: 32px; border: 0; border-radius: 9px; background: var(--sh-tile); color: var(--sh-text-2); font: 600 13px var(--sh-ka); cursor: pointer; }
+.shell .an-mode:hover { background: var(--sh-tile-2); color: var(--sh-ink); }
+.shell .an-mode.is-on { background: var(--sh-gold-soft); color: var(--sh-gold); box-shadow: inset 0 0 0 1px var(--sh-gold-line); }
+
+.an-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.shell .an-line { display: flex; gap: 10px; align-items: baseline; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none;
+  color: var(--sh-text-2); font: 13px/1.4 var(--sh-mono); text-align: left; cursor: pointer; }
+.shell .an-line:hover { background: var(--sh-tile); color: var(--sh-ink); }
+.an-line b { flex: none; min-width: 3.4em; color: var(--sh-ink); font-variant-numeric: tabular-nums; }
+.an-line span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.an-tree { flex: 1; min-height: 88px; max-height: 300px; overflow-y: auto; padding: 10px; border-radius: 14px; background: var(--sh-raise);
+  display: flex; flex-wrap: wrap; align-content: flex-start; gap: 2px 2px; scrollbar-width: thin; }
+.shell .an-mv { padding: 3px 6px; border: 0; border-radius: 6px; background: none; color: var(--sh-ink); font: 600 14px/1.3 var(--sh-mono); cursor: pointer; }
+.shell .an-mv:hover { background: var(--sh-tile); }
+.shell .an-mv.is-var { color: var(--sh-text-2); font-weight: 500; }
+.shell .an-mv.is-on { background: var(--sh-gold); color: var(--sh-on-gold); }
+.an-num { color: var(--sh-text-3); font-weight: 500; }
+.an-mv.is-on .an-num { color: inherit; }
+/* A branch sits on its own line, indented, in brackets. */
+.an-branch { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 2px; margin: 2px 0 2px 12px; padding-left: 8px; border-left: 2px solid var(--sh-line-2); }
+.an-branch .an-branch { margin-left: 6px; }
+
+.an-nav { display: flex; gap: 6px; }
+.an-nav .sh-btn { flex: 1; height: 40px; padding: 0; }
+.an-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.an-actions .sh-btn { flex: 1 1 auto; height: 40px; font-size: 13.5px; }
+
+.an-note { margin: 0; color: var(--sh-text-3); font: 12px/1.45 var(--sh-ka); }
+.an-note a { color: var(--sh-text-2); }
+.sh-chip.is-var { background: var(--sh-gold-soft); color: var(--sh-gold); }

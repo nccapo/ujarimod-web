@@ -80,7 +80,7 @@ function tbilisiDate(iso: string | undefined): string {
 }
 
 /** wrap joins movetext tokens into lines of at most 79 characters. */
-function wrap(tokens: string[]): string {
+export function wrap(tokens: string[]): string {
   const lines: string[] = []
   let line = ''
   for (const t of tokens) {
@@ -95,8 +95,8 @@ function wrap(tokens: string[]): string {
 
 export type PgnNames = { white: string; black: string; site: string; event?: string }
 
-/** toPGN renders a finished game; names are handles (OPEN-V04: public). */
-export function toPGN(r: GameRecord, n: PgnNames): string {
+/** pgnHeaders is the tag section of a finished game's PGN. */
+export function pgnHeaders(r: GameRecord, n: PgnNames): string[] {
   const result = pgnResult[r.result ?? ''] ?? '*'
   const start = r.started_at ?? r.finished_at
   const { date, time } = utc(start)
@@ -104,7 +104,7 @@ export function toPGN(r: GameRecord, n: PgnNames): string {
   const increment = Math.round(Number(r.time_control?.increment_ms ?? 0) / 1000)
   const tournament = r.context?.origin_type === 'ORIGIN_TYPE_TOURNAMENT'
   const event = n.event ?? (tournament ? 'Ujarimod tournament' : 'Ujarimod Friendly')
-  const headers = [
+  return [
     tag('Event', event),
     tag('Site', n.site),
     tag('Date', tbilisiDate(start)),
@@ -118,6 +118,12 @@ export function toPGN(r: GameRecord, n: PgnNames): string {
     tag('Termination', pgnTermination[r.termination ?? ''] ?? (result === '*' ? 'unterminated' : 'normal')),
     tag('Link', `${n.site}/game/${r.game_id}/moves`),
   ]
+}
+
+/** toPGN renders a finished game; names are handles (OPEN-V04: public). */
+export function toPGN(r: GameRecord, n: PgnNames): string {
+  const result = pgnResult[r.result ?? ''] ?? '*'
+  const headers = pgnHeaders(r, n)
   // One comment per move: the clock after it, and after the last move the
   // reason the game ended (two adjacent comments trip some readers).
   const tokens: string[] = []
