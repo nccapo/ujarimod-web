@@ -8,7 +8,7 @@ import { Ground } from '../lib/Ground'
 import { castleTarget, cgColor, checkOf, destsOf, isPromotion, lastMove, turnOf, type PromotionRole } from '../lib/cg'
 import { PromotionPicker } from '../lib/PromotionPicker'
 import { glyphs, material } from '../lib/material'
-import { IconBolt, IconFlag, IconFlip, IconHalf, IconHistory, IconMedal, IconPlay, IconPodium } from '../shell/icons'
+import { IconAnalysis, IconBolt, IconFlag, IconFlip, IconHalf, IconHistory, IconMedal, IconPlay, IconPodium } from '../shell/icons'
 import { Panel, Stage } from '../shell/Stage'
 import { commandEnvelope, errorCode, type Msg } from '../lib/gateway'
 import { newer, type Color, type Snapshot } from '../lib/chess'
@@ -354,7 +354,7 @@ export function Game() {
                 <div className="st-result-body">
                   {again}
                   {snap.status === 'GAME_STATUS_FINISHED' && (
-                    <Link className="sh-btn sh-btn-glass sh-btn-block" to={`/game/${id}/moves`}>სვლები და PGN</Link>
+                    <Link className="sh-btn sh-btn-glass sh-btn-block" to={`/game/${id}/analysis`}>ანალიზი</Link>
                   )}
                 </div>
               </div>
@@ -389,7 +389,10 @@ export function Game() {
                   </div>
                   {again}
                   {snap.status === 'GAME_STATUS_FINISHED' && (
-                    <Link className="sh-btn sh-btn-glass sh-btn-block" to={`/game/${id}/moves`}><IconHistory size={20} /> სვლები და PGN</Link>
+                    <div className="gm-row">
+                      <Link className="sh-btn sh-btn-glass" to={`/game/${id}/analysis`}><IconAnalysis size={20} /> ანალიზი</Link>
+                      <Link className="sh-btn sh-btn-glass" to={`/game/${id}/moves`}><IconHistory size={20} /> სვლები და PGN</Link>
+                    </div>
                   )}
                   <Link className="sh-btn sh-btn-glass sh-btn-block" to="/leaderboard"><IconPodium size={22} /> რეიტინგების ცხრილი</Link>
                   {canReport && <button type="button" className="gm-link" onClick={() => setReporting(true)}>საჩივარი მეტოქეზე</button>}

@@ -1,0 +1,40 @@
+Stockfish engine used by Chessing / Ujarimod browser analysis
+============================================================
+
+These files are the unmodified "lite, single-threaded" build of
+Stockfish.js 19.0.2, published by Nathan Rugg and Chess.com, LLC:
+
+  stockfish-19-lite-single.js
+    sha256 2ecba87750dc4dbd47085c1975610980f0cedba87ebab2e47a91f43ba5c3404c
+  stockfish-19-lite-single.wasm
+    sha256 ee4f115bdb2d32cadf96cada104a05b5ec257d7ad6f57582190b49bc71f096de
+
+They are byte-identical to the npm package stockfish@19.0.2 and to the
+assets of the v19.0.2 GitHub release.
+
+License: GNU General Public License, version 3 (see COPYING.txt next to
+this file). Ujarimod made no changes to the engine.
+
+Corresponding source
+--------------------
+The complete source code of this build, including the Emscripten glue and
+the build script (build.js, run with --single-threaded --lite), is the
+v19.0.2 tag of Stockfish.js:
+
+  https://github.com/nmrugg/stockfish.js/tree/v19.0.2
+  https://github.com/nmrugg/stockfish.js/archive/refs/tags/v19.0.2.tar.gz
+
+It is based on Stockfish 19 by the Stockfish developers:
+
+  https://github.com/official-stockfish/Stockfish
+
+Neural network: nn-61e7af4bb97d by Chris Bao (sscg13), embedded in the
+.wasm file:
+
+  https://tests.stockfishchess.org/nns?network_name=nn-61e7af4bb97d
+
+The web client that runs the engine is free software under
+GPL-3.0-or-later: https://github.com/nccapo/ujarimod-web
+
+If any of the links above stops working, write to the Ujarimod team and
+we will send you the exact source of this build.

@@ -52,3 +52,9 @@ CI (`.github/workflows/ci.yml`) runs `npm ci`, the typecheck, the tests and the 
 ## Not yet
 
 English UI, spectating, game history replay, Fair Play reports in the UI, tournament cancel for admins, sound, mobile layout polish, analysis (Browser Analysis).
+
+## Analysis engine
+
+`/game/:id/analysis` runs Stockfish in the browser (Bible: `browser-analysis.md`, ADR-005). The engine is the unmodified Stockfish.js 19.0.2 lite single-threaded build, vendored in `public/engine/stockfish-19.0.2/` with its licence and `SOURCE.txt` (checksums and the exact source). It loads only when a player switches it on, and it needs no COOP/COEP headers.
+
+To upgrade: put the new `.js`/`.wasm` pair in a new versioned folder (never overwrite one that has shipped, so cached copies stay correct), check that its SHA-256 matches the upstream release, update `SOURCE.txt` and `COPYING.txt`, and change `ENGINE_DIR` in `src/pages/Analysis.tsx`.

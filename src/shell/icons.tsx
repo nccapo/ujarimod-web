@@ -7,8 +7,13 @@ import {
   ChessKnight,
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   ClipboardList,
   Contrast,
+  Cpu,
+  Download,
   Ellipsis,
   Flag,
   Grid2x2,
@@ -17,6 +22,7 @@ import {
   ListOrdered,
   LogOut,
   Menu,
+  Microscope,
   Podium,
   Rocket,
   Scale,
@@ -24,8 +30,10 @@ import {
   Settings,
   ShieldCheck,
   Signal,
+  Square,
   SquarePlus,
   Timer,
+  Trash2,
   Trophy,
   UserPlus,
   Users,
@@ -107,6 +115,16 @@ export const IconFlag = icon(Flag, 'IconFlag')
 /** A draw: a half-filled circle. */
 export const IconHalf = icon(Contrast, 'IconHalf')
 export const IconFlip = icon(ArrowDownUp, 'IconFlip')
+/** Analysis of a finished game (browser Stockfish). */
+export const IconAnalysis = icon(Microscope, 'IconAnalysis')
+export const IconEngine = icon(Cpu, 'IconEngine')
+export const IconStop = icon(Square, 'IconStop')
+export const IconTrash = icon(Trash2, 'IconTrash')
+export const IconDownload = icon(Download, 'IconDownload')
+export const IconPrev = icon(ChevronLeft, 'IconPrev')
+export const IconNext = icon(ChevronRight, 'IconNext')
+export const IconFirst = icon(ChevronsLeft, 'IconFirst')
+export const IconLast = icon(ChevronsRight, 'IconLast')
 export const IconLogout = icon(LogOut, 'IconLogout')
 
 /** The silhouette shown while the opponent is unknown: a person on a tile. */

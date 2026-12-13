@@ -3,43 +3,29 @@ import { Link, useParams } from 'react-router-dom'
 import { lastMove } from '../lib/cg'
 import { poolLabel } from '../lib/chess'
 import { BoardView } from '../lib/Ground'
-import { errorCode } from '../lib/gateway'
 import { date, results, terminations } from '../lib/labels'
-import { pgnFileName, pgnResult, toPGN, type GameRecord as Record } from '../lib/pgn'
+import { pgnFileName, pgnResult, toPGN } from '../lib/pgn'
 import { useHandles } from '../lib/players'
+import { useGameRecord } from '../lib/record'
 import { positions, rows } from '../lib/replay'
 import { useGateway, useSession } from '../lib/session'
 
 /**
- * GameRecord is a finished game as a move list (launch-scope §3.2, OPEN-A01:
- * no analysis, no engine). Game serves the record only once the game is
- * FINISHED, to anyone signed in; a live game is refused, so this page can
- * never watch someone else's game in progress.
+ * GameRecord is a finished game as a move list and a PGN download. The
+ * engine is on the analysis page (/game/:id/analysis), which works on a
+ * copy; this page never loads it. Game serves the record only once the
+ * game is FINISHED, to anyone signed in; a live game is refused, so this
+ * page can never watch someone else's game in progress.
  */
 export function GameRecord() {
   const { id = '' } = useParams()
   const gw = useGateway()
   const { me } = useSession()
-  const [rec, setRec] = useState<Record | null>(null)
-  const [error, setError] = useState('')
+  const { rec, error } = useGameRecord(gw, id)
   const [ply, setPly] = useState(0)
 
-  useEffect(() => {
-    setRec(null)
-    setError('')
-    void gw
-      .request({ type: 'game.record', game_id: id })
-      .then((r) => {
-        const c = errorCode(r)
-        if (c === 'ERROR_CODE_NOT_FOUND') return setError('პარტია ვერ მოიძებნა ან ჯერ არ დასრულებულა. მიმდინარე პარტიის ყურება შეუძლებელია.')
-        if (c) return setError(`პარტია ვერ ჩაიტვირთა: ${c}`)
-        const record = (r.payload as { record?: Record }).record
-        if (!record) return setError('პარტია ვერ ჩაიტვირთა.')
-        setRec(record)
-        setPly(record.moves?.length ?? 0)
-      })
-      .catch(() => setError('კავშირი შეწყდა — სცადე თავიდან.'))
-  }, [gw, id])
+  // A loaded game opens at its last move.
+  useEffect(() => setPly(rec?.moves?.length ?? 0), [rec])
 
   const handles = useHandles(gw, rec ? [rec.white_player_id, rec.black_player_id] : [])
   const moves = useMemo(() => rec?.moves ?? [], [rec])
@@ -120,6 +106,7 @@ export function GameRecord() {
           ))}
         </ol>
         {moves.length === 0 && <p className="muted">სვლა არ გაკეთებულა.</p>}
+        <Link className="button" to={`/game/${id}/analysis`}>ანალიზი</Link>
         <button onClick={download}>PGN-ის ჩამოტვირთვა</button>
       </aside>
     </div>
