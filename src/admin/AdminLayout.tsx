@@ -14,6 +14,7 @@ import {
   type VerificationSummary,
 } from './model'
 import { ThemeSwitch } from '../components/ThemeSwitch'
+import { IconWarning } from '../shell/icons'
 import './admin.css'
 
 // The admin panel's Shell (bible: admin-design-brief.md §4): sidebar, top
@@ -92,9 +93,7 @@ function Shell({ children, counts }: { children: ReactNode; counts: Counts }) {
     <div className="ua-root">
       {status === 'offline' && (
         <div className="ua-offline" role="alert">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-            <path d="M2 2l12 12M5.5 8.6a3.6 3.6 0 0 1 2.2-.85M3.2 6.2a7 7 0 0 1 2.3-1.45M10.6 8.7c.3.18.6.4.85.66M12.8 6.25a7 7 0 0 0-3.3-1.75M8 11.75v.01" strokeLinecap="round" />
-          </svg>
+          <IconWarning size={18} />
           <strong>Gateway-თან კავშირი დაიკარგა.</strong>
           <span style={{ flex: '1 1 320px' }}>ნაჩვენებია ბოლო ცნობილი მდგომარეობა. სანამ კავშირი აღდგება, ქმედებები არ გააგზავნო.</span>
           <span className="ua-muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>

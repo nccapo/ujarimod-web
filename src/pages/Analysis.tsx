@@ -15,7 +15,7 @@ import { useHandles } from '../lib/players'
 import { PromotionPicker } from '../lib/PromotionPicker'
 import { useGameRecord } from '../lib/record'
 import { useGateway, useSession } from '../lib/session'
-import { IconDownload, IconFirst, IconFlip, IconHistory, IconLast, IconNext, IconPlay, IconPrev, IconStop, IconTrash } from '../shell/icons'
+import { IconDownload, IconFirst, IconFlip, IconHistory, IconLast, IconNext, IconPrev, IconResume, IconStop, IconTrash } from '../shell/icons'
 import { Panel, Stage } from '../shell/Stage'
 import './analysis.css'
 
@@ -418,7 +418,7 @@ function EnginePanel({
           <button type="button" className="sh-btn sh-btn-glass an-small" onClick={onRetry}>თავიდან ცდა</button>
         ) : (
           <button type="button" className="sh-btn sh-btn-glass an-small" onClick={onPause} disabled={!!over} aria-pressed={paused}>
-            {paused ? <><IconPlay size={16} /> გაგრძელება</> : <><IconStop size={16} /> შეჩერება</>}
+            {paused ? <><IconResume size={16} /> გაგრძელება</> : <><IconStop size={16} /> შეჩერება</>}
           </button>
         )}
       </div>
