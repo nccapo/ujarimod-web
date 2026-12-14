@@ -28,9 +28,10 @@ import { glyphs, material } from '../lib/material'
 import { toPGN } from '../lib/pgn'
 import { PromotionPicker } from '../lib/PromotionPicker'
 import { useSession } from '../lib/session'
-import { IconAnalysis, IconDownload, IconFlag, IconFlip, IconHalf, IconMedal, IconPlay, IconPrev } from '../shell/icons'
+import { IconAnalysis, IconDownload, IconFlag, IconFlip, IconHalf, IconMedal, IconPlay, IconPrev, IconReview } from '../shell/icons'
 import { Panel, Stage, type Seat } from '../shell/Stage'
 import { AnalysisBoard } from './Analysis'
+import { ReviewBoard } from './Review'
 import { Sparks } from './Game'
 import './analysis.css'
 import './bot.css'
@@ -74,6 +75,7 @@ export function BotGame() {
   const [resigning, setResigning] = useState(false)
   const [closedResult, setClosedResult] = useState(false)
   const [analysing, setAnalysing] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
   const apiRef = useRef<Api | null>(null)
   const gameRef = useRef(game)
   gameRef.current = game
@@ -169,6 +171,7 @@ export function BotGame() {
     setResigning(false)
     setClosedResult(false)
     setAnalysing(false)
+    setReviewing(false)
     setReply(null)
     asked.current = null
     turnFrom.current = Date.now()
@@ -233,6 +236,7 @@ export function BotGame() {
   )
 
   if (analysing && rec) return <AnalysisBoard rec={rec} local={local} onBack={() => (setAnalysing(false), setClosedResult(true))} />
+  if (reviewing && rec) return <ReviewBoard rec={rec} local={local} onBack={() => (setReviewing(false), setClosedResult(true))} />
 
   const mat = material(fen)
   const taken = (s: Side): ReactNode => {
@@ -325,6 +329,7 @@ export function BotGame() {
               <p className="st-result-why">{why}</p>
               <div className="st-result-body">
                 <button type="button" className="sh-btn sh-btn-primary sh-btn-lg sh-btn-block" onClick={() => start({ level: game.level, side: setup.side })}>რევანში</button>
+                <button type="button" className="sh-btn sh-btn-glass sh-btn-block" onClick={() => setReviewing(true)}><IconReview size={20} /> პარტიის მიმოხილვა</button>
                 <button type="button" className="sh-btn sh-btn-glass sh-btn-block" onClick={() => setAnalysing(true)}><IconAnalysis size={20} /> ანალიზი</button>
               </div>
             </div>
@@ -351,6 +356,7 @@ export function BotGame() {
                   <span className="gm-status-text"><b>{resultText}</b><small>{why}</small></span>
                 </div>
                 <button type="button" className="sh-btn sh-btn-primary sh-btn-lg sh-btn-block" onClick={() => start({ level: game.level, side: setup.side })}>რევანში</button>
+                <button type="button" className="sh-btn sh-btn-glass sh-btn-lg sh-btn-block" onClick={() => setReviewing(true)}><IconReview size={22} /> პარტიის მიმოხილვა</button>
                 <div className="gm-row">
                   <button type="button" className="sh-btn sh-btn-glass" onClick={() => setAnalysing(true)}><IconAnalysis size={20} /> ანალიზი</button>
                   <button type="button" className="sh-btn sh-btn-glass" onClick={download}><IconDownload size={20} /> PGN</button>

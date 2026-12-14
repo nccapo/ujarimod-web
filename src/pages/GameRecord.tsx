@@ -106,6 +106,7 @@ export function GameRecord() {
           ))}
         </ol>
         {moves.length === 0 && <p className="muted">სვლა არ გაკეთებულა.</p>}
+        <Link className="button" to={`/game/${id}/review`}>პარტიის მიმოხილვა</Link>
         <Link className="button" to={`/game/${id}/analysis`}>ანალიზი</Link>
         <button onClick={download}>PGN-ის ჩამოტვირთვა</button>
       </aside>

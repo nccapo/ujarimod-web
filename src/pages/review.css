@@ -1,0 +1,116 @@
+/* Game review (pages/Review.tsx): the coach's bubble, the evaluation
+   graph and bar, the summary table and the move list. The board, the
+   player bars and the panel are the shared Stage. The graph and the bar
+   draw White in cream and Black in near-black in both themes: they stand
+   for the pieces, not the page. */
+
+.rv { display: flex; flex-direction: column; gap: 16px; }
+
+/* ---------- The coach: ჯავახა and his bubble ---------- */
+.rv-coach { display: flex; align-items: flex-start; gap: 12px; }
+.rv-coach-face { flex: none; width: 64px; height: 64px; border-radius: 18px; object-fit: cover; background: #0B2F44; box-shadow: 0 0 0 2px var(--sh-gold-line); }
+/* The bubble is the page's ink colour: cream on dark, dark on light. */
+.rv-bubble { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 16px;
+  background: var(--sh-ink); color: var(--sh-card); font: 600 14.5px/1.45 var(--sh-ka); box-shadow: 0 12px 24px -16px rgb(0 0 0 / .6); animation: rv-pop .28s var(--sh-ease); }
+.rv-bubble::before { content: ''; position: absolute; left: -6px; top: 24px; width: 12px; height: 12px; border-radius: 2px; background: inherit; transform: rotate(45deg); }
+.rv-bubble p { margin: 0; }
+@keyframes rv-pop { from { opacity: 0; transform: translateY(4px) scale(.985); } }
+.rv-say-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rv-say-title { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font: 800 16px/1.25 var(--sh-ka); }
+.rv-say-title .rv-glyph { flex: none; }
+.rv-score { flex: none; padding: 3px 8px; border-radius: 7px; background: #FFFFFF; color: #16130E; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .14);
+  font: 800 13px/1.2 var(--sh-mono); font-variant-numeric: tabular-nums; }
+.rv-score.is-black { background: #2A251E; color: #F3ECDF; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); }
+.rv-count { margin-left: 4px; opacity: .65; font-family: var(--sh-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rv-line { font: 700 13.5px/1.5 var(--sh-mono); }
+.rv-progress { height: 6px; overflow: hidden; border-radius: 3px; background: color-mix(in srgb, currentColor 16%, transparent); }
+.rv-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--sh-gold); transition: width .35s var(--sh-ease); }
+.rv-bubble .sh-btn { align-self: flex-start; }
+
+.shell .sh-btn.rv-small { height: 38px; padding: 0 12px; border-radius: 11px; font-size: 13.5px; gap: 6px; }
+.shell .rv-start { letter-spacing: 0; }
+.shell .rv-next { gap: 10px; }
+.rv-chip-opening { display: inline-block; max-width: 100%; overflow: hidden; line-height: 28px; white-space: nowrap; text-overflow: ellipsis; }
+
+/* ---------- The evaluation graph ---------- */
+.rv-graph { position: relative; flex: none; height: 96px; border-radius: 10px; background: #2B2722; box-shadow: inset 0 0 0 1px var(--sh-line-2); cursor: pointer; touch-action: pan-y; }
+.rv-graph svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; overflow: hidden; }
+.rv-graph-area { fill: #F3ECDF; }
+.rv-graph-mid { stroke: rgb(140 130 115 / .7); stroke-width: 1; }
+.rv-graph-cur { stroke: var(--sh-gold); stroke-width: 2; }
+.rv-graph-hover { stroke: rgb(226 179 94 / .55); stroke-width: 1.5; }
+.rv-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgb(0 0 0 / .35); pointer-events: none; transition: transform .15s; }
+.rv-dot.is-on { transform: scale(1.45); }
+.rv-tip { position: absolute; z-index: 5; top: 6px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px; background: var(--sh-card);
+  border: 1px solid var(--sh-line-2); box-shadow: var(--sh-pop-shadow); color: var(--sh-ink); font: 700 12.5px var(--sh-mono); white-space: nowrap; pointer-events: none; transform: translateX(8px); }
+.rv-tip.is-left { transform: translateX(calc(-100% - 8px)); }
+.rv-tip b { color: var(--sh-text-3); font-weight: 700; }
+
+/* ---------- The evaluation bar, left of the board ---------- */
+.rv-evalbar { position: absolute; z-index: 3; top: 0; bottom: 0; left: calc(-1 * var(--ring) - 26px); width: 18px; overflow: hidden; border-radius: 6px; background: #2B2722;
+  box-shadow: 0 0 0 1px var(--sh-line-2); }
+.rv-evalbar-white { position: absolute; left: 0; right: 0; bottom: 0; background: #F3ECDF; transition: height .4s var(--sh-ease); }
+.rv-evalbar.is-flipped .rv-evalbar-white { top: 0; bottom: auto; }
+.rv-evalbar-text { position: absolute; left: 0; right: 0; font: 800 9px/1 var(--sh-mono); text-align: center; letter-spacing: -0.02em; }
+.rv-evalbar-text.is-white { bottom: 5px; color: #16130E; }
+.rv-evalbar-text.is-black { top: 5px; color: #F3ECDF; }
+.rv-evalbar.is-flipped .rv-evalbar-text.is-white { top: 5px; bottom: auto; }
+.rv-evalbar.is-flipped .rv-evalbar-text.is-black { top: auto; bottom: 5px; }
+@media (max-width: 760px) { .rv-evalbar { display: none; } }
+
+/* ---------- The summary table ---------- */
+.rv-table { display: flex; flex-direction: column; gap: 2px; }
+.rv-row { display: grid; grid-template-columns: minmax(0, 1fr) 76px 40px 76px; align-items: center; column-gap: 6px; min-height: 40px; }
+.rv-row-head { min-height: 0; }
+.rv-row-players { min-height: 66px; }
+.rv-name { overflow: hidden; color: var(--sh-ink); font: 800 13.5px/1.3 var(--sh-ka); text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.rv-label { min-width: 0; color: var(--sh-ink); font: 800 15px/1.2 var(--sh-ka); }
+.rv-cell { display: grid; place-items: center; }
+.rv-face.sh-avatar { border-radius: 14px; }
+.rv-face.is-img { object-fit: cover; background: #0B2F44; }
+.rv-acc { display: grid; place-items: center; height: 44px; border-radius: 10px; font: 900 21px/1 var(--sh-mono); font-variant-numeric: tabular-nums; }
+.rv-acc.is-white { background: #F3ECDF; color: #16130E; box-shadow: inset 0 0 0 1px var(--sh-line-2); }
+.rv-acc.is-black { background: #2A251E; color: #F3ECDF; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
+.rv-num { font: 900 20px/1 var(--sh-mono); text-align: center; font-variant-numeric: tabular-nums; }
+.rv-num.is-zero { opacity: .38; }
+.rv-dash { color: var(--sh-faint); font-weight: 700; }
+.rv-sep { width: 100%; height: 1px; margin: 8px 0; border: 0; background: var(--sh-line-2); }
+.rv-glyph { display: block; flex: none; }
+
+/* ---------- Move by move ---------- */
+.rv-review { height: 100%; }
+.rv-review > .rv-movecoach { flex: none; }
+.rv-movecoach { display: flex; flex-direction: column; gap: 10px; }
+.rv-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rv-actions .sh-btn { flex: 1 1 auto; }
+
+.rv-moves { flex: 1 1 0; min-height: 132px; margin: 0; padding: 6px; overflow-y: auto; list-style: none; border-radius: 14px; background: var(--sh-raise); scrollbar-width: thin; }
+.rv-moves li { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 4px; padding: 1px 4px; border-radius: 8px; }
+.rv-moves li:nth-child(even) { background: rgb(255 255 255 / 0.025); }
+.rv-mv-num { color: var(--sh-text-3); font: 600 13px var(--sh-mono); }
+.shell .rv-mv { display: flex; align-items: center; gap: 6px; min-width: 0; height: 32px; padding: 0 6px; border: 0; border-radius: 8px; background: none; color: var(--sh-ink);
+  font: 700 14.5px var(--sh-mono); text-align: left; cursor: pointer; }
+.shell .rv-mv:hover { background: var(--sh-tile); }
+.shell .rv-mv.is-on { background: var(--sh-tile-2); box-shadow: inset 0 0 0 1.5px var(--sh-gold); }
+.shell .rv-mv:focus-visible { outline: 2px solid var(--sh-gold); outline-offset: -2px; }
+.rv-mv-mark { flex: none; display: grid; place-items: center; width: 20px; height: 20px; }
+.rv-mv-san { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.rv-foot { display: flex; flex-direction: column; gap: 10px; }
+.rv-foot .rv-graph { height: 72px; }
+.rv-nav { display: flex; gap: 6px; }
+.rv-nav .sh-btn { flex: 1; height: 44px; padding: 0; }
+.rv-nav .sh-btn[aria-pressed='true'] { box-shadow: inset 0 0 0 1.5px var(--sh-gold); }
+.rv-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* Narrow screens: the panel sits under the board and grows with its
+   content, so the list gets a height of its own. */
+@media (max-width: 960px) { .rv-review { height: auto; } .rv-moves { flex: none; max-height: 280px; } }
+
+@media (max-width: 1240px) {
+  .rv-row { grid-template-columns: minmax(0, 1fr) 66px 34px 66px; }
+  .rv-label { font-size: 14px; }
+  .rv-acc { font-size: 19px; }
+  .rv-coach-face { width: 52px; height: 52px; border-radius: 15px; }
+}
