@@ -19,6 +19,7 @@ import {
   type Side,
   type SideChoice,
 } from '../lib/bot'
+import { endMood, moodOf, pick, type Mood } from '../lib/botQuotes'
 import { castleTarget, checkOf, destsOf, isPromotion, turnOf, type PromotionRole } from '../lib/cg'
 import { EngineController, type EngineState, type WorkerLike } from '../lib/engine/controller'
 import { BoardView, Ground } from '../lib/Ground'
@@ -74,6 +75,17 @@ export function BotGame() {
   const [closedResult, setClosedResult] = useState(false)
   const [analysing, setAnalysing] = useState(false)
   const apiRef = useRef<Api | null>(null)
+  const gameRef = useRef(game)
+  gameRef.current = game
+
+  // What ჯავახა says: a new line with each of his moves and at the start and end.
+  const [say, setSay] = useState<{ id: number; text: string } | null>(null)
+  const sayRef = useRef(say)
+  sayRef.current = say
+  const speak = (mood: Mood) => setSay({ id: (sayRef.current?.id ?? 0) + 1, text: pick(mood, sayRef.current?.text) })
+  // When the player's turn began, and how long their last move took.
+  const turnFrom = useRef(0)
+  const playerMs = useRef(0)
   const seq = useRef(0)
 
   // The engine: one controller for the page, its worker started with the first game.
@@ -137,13 +149,14 @@ export function BotGame() {
     const a = asked.current
     const wait = a && a.key === key ? Math.max(0, a.think - (Date.now() - a.at)) : 0
     const t = setTimeout(() => {
-      setGame((g) => {
-        if (!g || g.over || `${g.id}:${g.moves.length}` !== reply.key) return g
-        const next = play(g.moves, reply.uci)
-        if (!next) return g
-        const o = outcome(next)
-        return { ...g, moves: next, over: o, finished: o ? new Date() : undefined }
-      })
+      const g = gameRef.current
+      if (!g || g.over || `${g.id}:${g.moves.length}` !== reply.key) return
+      const next = play(g.moves, reply.uci)
+      if (!next) return
+      const o = outcome(next)
+      setGame({ ...g, moves: next, over: o, finished: o ? new Date() : undefined })
+      speak(o ? endMood(o, g.me) : moodOf(next, playerMs.current))
+      turnFrom.current = Date.now()
     }, wait)
     return () => clearTimeout(t)
   }, [reply, key, botTurn])
@@ -158,6 +171,9 @@ export function BotGame() {
     setAnalysing(false)
     setReply(null)
     asked.current = null
+    turnFrom.current = Date.now()
+    playerMs.current = 0
+    speak('start')
     void ctl.current?.start()
   }
 
@@ -169,6 +185,8 @@ export function BotGame() {
     const o = outcome(next)
     setGame({ ...game, moves: next, over: o, finished: o ? new Date() : undefined })
     setResigning(false)
+    playerMs.current = Date.now() - turnFrom.current
+    if (o) speak(endMood(o, game.me))
   }
   const onBoardMove = (from: string, to: string) => {
     const target = castleTarget(fen, from, to)
@@ -231,7 +249,7 @@ export function BotGame() {
   const botSide: Side = mine === 'white' ? 'black' : 'white'
   const seatOf = (s: Side): Seat =>
     s === botSide
-      ? { label: BOT.name, link: false, image: BOT.image, note: game ? taken(s) : `დონე ${level.level} · ${level.label}`, thinking: botTurn }
+      ? { label: BOT.name, link: false, image: BOT.image, note: game ? taken(s) : `დონე ${level.level} · ${level.label}`, thinking: botTurn, say: game ? (say ?? undefined) : undefined }
       : { handle: me?.handle, me: true, note: game ? taken(s) : undefined }
   const top: Side = orientation === 'white' ? 'black' : 'white'
 
@@ -352,11 +370,11 @@ export function BotGame() {
                   )}
                 </div>
                 <div className="gm-row">
-                  <button type="button" className="sh-btn sh-btn-glass sh-btn-lg" disabled={!canTakeback} onClick={() => (setPromoting(null), setResigning(false), setGame({ ...game, moves: takeback(game.moves, game.me) }))}>
+                  <button type="button" className="sh-btn sh-btn-glass sh-btn-lg" disabled={!canTakeback} onClick={() => (setPromoting(null), setResigning(false), setGame({ ...game, moves: takeback(game.moves, game.me) }), speak('takeback'), (turnFrom.current = Date.now()))}>
                     <IconPrev size={20} /> სვლის დაბრუნება
                   </button>
                   {resigning ? (
-                    <button type="button" className="sh-btn sh-btn-danger sh-btn-lg" onClick={() => (setResigning(false), setGame({ ...game, over: resigned(game.me), finished: new Date() }))}>
+                    <button type="button" className="sh-btn sh-btn-danger sh-btn-lg" onClick={() => (setResigning(false), setGame({ ...game, over: resigned(game.me), finished: new Date() }), speak('resigned'))}>
                       <IconFlag size={20} /> დაადასტურე
                     </button>
                   ) : (

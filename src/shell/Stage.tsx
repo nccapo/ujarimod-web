@@ -16,6 +16,8 @@ export type Seat = {
   note?: ReactNode
   clock?: { ms: number; side: 'white' | 'black'; running: boolean }
   thinking?: boolean
+  /** A line the player says, in a speech bubble beside the name (the bot). A new id pops a new bubble. */
+  say?: { id: number; text: string }
   /** A player card: the avatar and name open it as a popover instead of linking to the profile. */
   card?: (close: () => void) => ReactNode
 }
@@ -94,6 +96,11 @@ function PlayerBar({ seat, below = false }: { seat: Seat; below?: boolean }) {
           <Avatar handle={seat.handle} size={40} className="st-bar-avatar" me={seat.me} src={seat.image} />
           <div className="st-bar-who">{who}</div>
         </>
+      )}
+      {seat.say && (
+        <p key={seat.say.id} className="st-say" role="status" aria-live="polite">
+          <span>{seat.say.text}</span>
+        </p>
       )}
       {card && open && (
         <div id={popId} className={`st-bar-pop${below ? ' is-up' : ''}`} role="dialog" aria-label={name}>
