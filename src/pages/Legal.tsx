@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { backdropCredit } from '../lib/backdrops'
 import { boardCredit } from '../lib/boards'
 import { pieceCredit } from '../lib/pieces'
 
@@ -192,6 +193,7 @@ export function Footer() {
       <span className="muted small">{DRAFT}</span>
       <span className="muted small">{pieceCredit}</span>
       <span className="muted small">{boardCredit}</span>
+      <span className="muted small">{backdropCredit}</span>
     </footer>
   )
 }

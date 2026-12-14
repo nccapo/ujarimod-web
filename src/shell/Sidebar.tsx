@@ -4,6 +4,7 @@ import { isAdmin } from '../lib/fairplay'
 import type { Me } from '../lib/identity'
 import { useSession } from '../lib/session'
 import { themeChoices, useTheme } from '../lib/theme'
+import { backdropCredit, backdrops, useBackdrop } from '../lib/backdrops'
 import { boardCredit, boardStyles, useBoardStyle } from '../lib/boards'
 import { pieceSets, pieceUrl, usePieceSet } from '../lib/pieces'
 import { useInboxBadge } from '../pages/Inbox'
@@ -349,7 +350,7 @@ function SignedOut() {
   )
 }
 
-/** Settings is the gear's popover: theme, piece set, board and sign-out. */
+/** Settings is the gear's popover: theme, piece set, board, background and sign-out. */
 function Settings() {
   const { me, logout } = useSession()
   const { choice, pick } = useTheme()
@@ -357,6 +358,8 @@ function Settings() {
   const board = useBoardStyle()
   const set = pieceSets.find((c) => c.key === pieces.set) ?? pieceSets[0]
   const style = boardStyles.find((b) => b.key === board.style) ?? boardStyles[0]
+  const bg = useBackdrop()
+  const back = backdrops.find((b) => b.key === bg.backdrop) ?? backdrops[0]
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -415,6 +418,21 @@ function Settings() {
             ))}
           </div>
           {style.photo && <p className="sh-pop-note">{boardCredit}</p>}
+          <div className="sh-pop-label sh-pop-label-gap">ფონი: {back.label}</div>
+          <div className="sh-picks sh-picks-bg" role="group" aria-label="ფონი">
+            {backdrops.map((b) => (
+              <button
+                key={b.key}
+                type="button"
+                className={`sh-pick-bg is-${b.key}`}
+                aria-pressed={bg.backdrop === b.key}
+                aria-label={b.label}
+                title={b.label}
+                onClick={() => bg.pick(b.key)}
+              />
+            ))}
+          </div>
+          {back.photo && <p className="sh-pop-note">{backdropCredit}</p>}
           {me && (
             <PopLink onClick={() => void logout()}>
               <IconLogout size={18} /> გასვლა
