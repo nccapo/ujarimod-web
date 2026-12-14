@@ -18,6 +18,7 @@ import {
   type Block,
   type MyChallengers,
 } from '../lib/organizer'
+import { DELETED_LABEL } from '../lib/deleted'
 
 // An Organizer's Challengers and block list (sporting-rules.md §9).
 
@@ -185,7 +186,7 @@ function OrganizerBlocks() {
         <table><tbody>
           {list.map((b) => (
             <tr key={b.player_id}>
-              <td>@{b.handle}</td>
+              <td>{b.closed ? <span className="deleted-player">{DELETED_LABEL}</span> : `@${b.handle}`}</td>
               <td className="muted small">{b.blocked_at ? formatTbilisi(b.blocked_at) : ''}</td>
               <td><button className="secondary" onClick={() => void unblock(b)}>განბლოკვა</button></td>
             </tr>

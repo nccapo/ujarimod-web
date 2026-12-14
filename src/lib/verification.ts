@@ -3,7 +3,7 @@
 // OPEN-I03 proposal). Uploads go to Identity directly, not through the
 // Gateway socket. Every call needs the in-memory access token.
 
-import { ApiError } from './identity'
+import { ApiError, apiError } from './identity'
 
 export type Kind = 'ORGANIZER' | 'TITLE'
 export type ReqStatus = 'SUBMITTED' | 'APPROVED' | 'REJECTED'
@@ -80,16 +80,18 @@ export function verificationError(e: unknown): string {
   return 'კავშირი ვერ დამყარდა.'
 }
 
-async function call<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
+/** bearerCall is an Identity call with the in-memory access token. */
+export async function bearerCall<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = { 'X-Ujarimod-Client': 'web', Authorization: `Bearer ${token}` }
   // A FormData body sets its own multipart Content-Type with the boundary.
   if (init.body && !(init.body instanceof FormData)) headers['Content-Type'] = 'application/json'
   const res = await fetch(path, { ...init, headers, credentials: 'same-origin' })
   if (res.status === 204) return undefined as T
   const body = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(res.status, body.error ?? 'unknown', body.fields)
+  if (!res.ok) throw apiError(res, body)
   return body as T
 }
+const call = bearerCall
 
 const json = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) })
 

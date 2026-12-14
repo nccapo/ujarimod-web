@@ -1,26 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { lastMove } from '../lib/cg'
 import { poolLabel } from '../lib/chess'
 import { BoardView } from '../lib/Ground'
 import { date, results, terminations } from '../lib/labels'
 import { pgnFileName, pgnResult, toPGN } from '../lib/pgn'
-import { useHandles } from '../lib/players'
+import { isDeletedId, useHandles } from '../lib/players'
+import { DELETED_LABEL, type RecordNames } from '../lib/deleted'
 import { useGameRecord } from '../lib/record'
 import { positions, rows } from '../lib/replay'
-import { useGateway, useSession } from '../lib/session'
+import { useSession } from '../lib/session'
 
 /**
  * GameRecord is a finished game as a move list and a PGN download. The
  * engine is on the analysis page (/game/:id/analysis), which works on a
  * copy; this page never loads it. Game serves the record only once the
- * game is FINISHED, to anyone signed in; a live game is refused, so this
- * page can never watch someone else's game in progress.
+ * game is FINISHED (signed in on the socket, signed out through the
+ * Gateway's public record route); a live game is refused, so this page can
+ * never watch someone else's game in progress. Signed out, the names come
+ * from the link's state (the profile knows them), else "White"/"Black".
  */
 export function GameRecord() {
   const { id = '' } = useParams()
-  const gw = useGateway()
-  const { me } = useSession()
+  const { me, gateway: gw } = useSession()
+  const passed = (useLocation().state ?? {}) as RecordNames
   const { rec, error } = useGameRecord(gw, id)
   const [ply, setPly] = useState(0)
 
@@ -48,8 +51,14 @@ export function GameRecord() {
   if (error) return <p className="error">{error}</p>
   if (!rec) return <p className="muted">იტვირთება…</p>
 
-  const white = handles.get(rec.white_player_id) ?? 'თეთრი'
-  const black = handles.get(rec.black_player_id) ?? 'შავი'
+  const nameOf = (pid: string, given: string | undefined, fallback: string) =>
+    isDeletedId(pid) ? DELETED_LABEL : handles.get(pid) ?? given ?? fallback
+  const white = nameOf(rec.white_player_id, passed.white, 'თეთრი')
+  const black = nameOf(rec.black_player_id, passed.black, 'შავი')
+  // A profile link only for a real handle: not a deleted player, not the colour fallback.
+  const linkable = (pid: string, name: string) => name !== DELETED_LABEL && (handles.has(pid) || name === passed.white || name === passed.black)
+  const who = (pid: string, name: string) =>
+    name === DELETED_LABEL ? <span className="deleted-player">{name}</span> : linkable(pid, name) ? <Link to={`/player/${name}`}>{name}</Link> : <span>{name}</span>
   // The local replay may stop early; the end is always the server's FEN.
   const fen = ply >= last && rec.final_fen ? rec.final_fen : (fens[Math.min(ply, fens.length - 1)] ?? rec.final_fen)
   // The move that led here, for the highlight (none if the replay stopped early).
@@ -70,11 +79,11 @@ export function GameRecord() {
   return (
     <div className="game record">
       <div className="board-col">
-        <div className="player"><span>{mine === 'white' ? '♚' : '♔'} {mine === 'white' ? <Link to={`/player/${black}`}>{black}</Link> : <Link to={`/player/${white}`}>{white}</Link>}</span></div>
+        <div className="player"><span>{mine === 'white' ? '♚' : '♔'} {mine === 'white' ? who(rec.black_player_id, black) : who(rec.white_player_id, white)}</span></div>
         <div className="board">
           <BoardView fen={fen} orientation={mine} lastMove={lastMove(prev, fen)} draw />
         </div>
-        <div className="player"><span>{mine === 'white' ? '♔' : '♚'} {mine === 'white' ? <Link to={`/player/${white}`}>{white}</Link> : <Link to={`/player/${black}`}>{black}</Link>}</span></div>
+        <div className="player"><span>{mine === 'white' ? '♔' : '♚'} {mine === 'white' ? who(rec.white_player_id, white) : who(rec.black_player_id, black)}</span></div>
         <div className="row nav-moves">
           <button className="secondary" onClick={() => go(0)} aria-label="დასაწყისი">⏮</button>
           <button className="secondary" onClick={() => go(ply - 1)} aria-label="წინა სვლა">◀</button>
@@ -106,8 +115,14 @@ export function GameRecord() {
           ))}
         </ol>
         {moves.length === 0 && <p className="muted">სვლა არ გაკეთებულა.</p>}
-        <Link className="button" to={`/game/${id}/review`}>პარტიის მიმოხილვა</Link>
-        <Link className="button" to={`/game/${id}/analysis`}>ანალიზი</Link>
+        {me ? (
+          <>
+            <Link className="button" to={`/game/${id}/review`}>პარტიის მიმოხილვა</Link>
+            <Link className="button" to={`/game/${id}/analysis`}>ანალიზი</Link>
+          </>
+        ) : (
+          <Link className="button" to="/login">შედი მიმოხილვისა და ანალიზისთვის</Link>
+        )}
         <button onClick={download}>PGN-ის ჩამოტვირთვა</button>
       </aside>
     </div>

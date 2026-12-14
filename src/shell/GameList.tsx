@@ -4,6 +4,7 @@ import { byKey, timeName } from '../lib/pools'
 import type { GameRow } from '../lib/reads'
 import { Avatar } from './Avatar'
 import { IconBolt, IconBullet, IconStopwatch, type IconComponent } from './icons'
+import { PlayerName } from '../components/PlayerName'
 
 export const categoryIcon: Record<string, IconComponent> = { Bullet: IconBullet, Blitz: IconBolt, Rapid: IconStopwatch }
 
@@ -41,7 +42,7 @@ export function GameList({ games, compact = false, empty }: { games: GameRow[]; 
             <span className="gl-who">
               <span className={`gl-color is-${g.color === 'COLOR_WHITE' ? 'white' : 'black'}`} title={g.color === 'COLOR_WHITE' ? 'თეთრებით' : 'შავებით'} />
               <Avatar handle={g.opponent?.handle} size={22} />
-              {g.opponent?.handle ? <Link to={`/player/${g.opponent.handle}`}>{g.opponent.handle}</Link> : <span>—</span>}
+              <PlayerName p={g.opponent} />
             </span>
             <span className={`gl-result is-${g.outcome.toLowerCase()}`} title={`${o.label}${terminations[g.termination] ? ` · ${terminations[g.termination]}` : ''}`}>
               <b aria-hidden>{o.mark}</b>

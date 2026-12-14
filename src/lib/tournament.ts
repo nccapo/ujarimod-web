@@ -25,8 +25,11 @@ export type Tournament = {
   /** Seats; 0 or absent means no cap. */
   max_entries?: number
   min_entries?: number
+  /** "ujr-swiss-v1" or "ujr-dutch-v1" (FIDE Dutch, rating seeding), fixed at creation. */
+  pairing_engine?: string
 }
-export type Entry = { player_id: string; status: string; pairing_number?: number; version?: string }
+/** seed_rating: the pool rating used for seeding under ujr-dutch-v1 (0/absent under v1). */
+export type Entry = { player_id: string; status: string; pairing_number?: number; version?: string; seed_rating?: number }
 export type Round = { number: number; status: string; starts_at?: string; closed_at?: string }
 export type Pairing = {
   pairing_id: string
@@ -36,6 +39,11 @@ export type Pairing = {
   black_player_id?: string
   game_id?: string
   result: string
+  /** The result before the first correction (unset while never corrected). */
+  original_result?: string
+  /** An admin corrected the result (standings only; the game record and ratings are untouched). */
+  corrected?: boolean
+  correction_reason?: string
 }
 export type Standing = {
   rank: number
@@ -126,4 +134,30 @@ export function actions(t: Pick<Tournament, 'status'>, mine: Pick<Entry, 'status
     register: !accepted && t.status === 'TOURNAMENT_STATUS_REGISTRATION_OPEN' && mine?.status !== 'ENTRY_STATUS_DISQUALIFIED',
     withdraw: accepted && !over,
   }
+}
+
+const decided = ['PAIRING_RESULT_WHITE_WIN', 'PAIRING_RESULT_BLACK_WIN', 'PAIRING_RESULT_DRAW']
+const correctableStatus = ['TOURNAMENT_STATUS_RUNNING', 'TOURNAMENT_STATUS_ON_HOLD', 'TOURNAMENT_STATUS_COMPLETED']
+
+/** correctable says an admin may correct a pairing's result: a played result (not pending, bye or no game) in a running, held or completed tournament. */
+export function correctable(t: Pick<Tournament, 'status'>, p: Pick<Pairing, 'result' | 'black_player_id'>): boolean {
+  return correctableStatus.includes(t.status) && !!p.black_player_id && decided.includes(p.result)
+}
+
+/** reinstatable says an admin may undo a disqualification of this entry. */
+export function reinstatable(t: Pick<Tournament, 'status'>, e: Pick<Entry, 'status'>): boolean {
+  return correctableStatus.includes(t.status) && e.status === 'ENTRY_STATUS_DISQUALIFIED'
+}
+
+/** CorrectedResult is what tournament.correct-result takes. */
+export type CorrectedResult = 'WHITE_WIN' | 'BLACK_WIN' | 'DRAW'
+
+/** resultChoices are the results an admin can pick instead of the current one. */
+export function resultChoices(current: string): CorrectedResult[] {
+  return (['WHITE_WIN', 'BLACK_WIN', 'DRAW'] as const).filter((r) => `PAIRING_RESULT_${r}` !== current)
+}
+
+/** engineLabel names a tournament's pairing engine. */
+export function engineLabel(engine?: string): string {
+  return engine === 'ujr-dutch-v1' ? 'შვეიცარიული სისტემა (FIDE ჰოლანდიური)' : 'შვეიცარიული სისტემა'
 }

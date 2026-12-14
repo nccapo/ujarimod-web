@@ -15,6 +15,8 @@ import { AdminHome } from './admin/AdminHome'
 import { AdminIncidents, AdminTournaments } from './admin/AdminPages'
 import { FairPlayCase, FairPlayCases } from './admin/FairPlay'
 import { Verifications } from './admin/Verifications'
+import { UserCard, Users } from './admin/Users'
+import { Audit } from './admin/Audit'
 import { MyReports } from './pages/FairPlay'
 import { Leaderboard } from './pages/Player'
 import { Profile } from './pages/profile/Profile'
@@ -27,6 +29,7 @@ import { useSession } from './lib/session'
 import { Verification } from './pages/Verification'
 import { Organizer } from './pages/Organizer'
 import { Blocks } from './pages/Blocks'
+import { Account, AccountClosed } from './pages/Account'
 import { Home } from './pages/Home'
 import { PlayHub } from './pages/PlayHub'
 import { BotGame } from './pages/BotGame'
@@ -34,9 +37,9 @@ import { Shell } from './shell/Shell'
 import { boardPage } from './shell/routes'
 
 function Private({ children }: { children: ReactNode }) {
-  const { me, loading, gateway } = useSession()
+  const { me, loading, gateway, closed } = useSession()
   if (loading) return <p className="muted sh-loading">იტვირთება…</p>
-  if (!me) return <Navigate to="/login" replace />
+  if (!me) return <Navigate to={closed ? '/account/closed' : '/login'} replace />
   if (!gateway) return null
   return <>{children}</>
 }
@@ -53,6 +56,9 @@ function AdminApp() {
         <Route path="fairplay/case/:id" element={<FairPlayCase />} />
         <Route path="incidents" element={<AdminIncidents />} />
         <Route path="tournaments" element={<AdminTournaments />} />
+        <Route path="users" element={<Users />} />
+        <Route path="users/:accountId" element={<UserCard />} />
+        <Route path="audit" element={<Audit />} />
         <Route path="*" element={<p className="ua-muted">გვერდი ვერ მოიძებნა.</p>} />
       </Route>
     </Routes>
@@ -91,7 +97,7 @@ export function App() {
           <Route path="/play/online" element={<Private><Lobby /></Private>} />
           <Route path="/play/bot" element={<Private><BotGame /></Private>} />
           <Route path="/game/:id" element={<Private><Game /></Private>} />
-          <Route path="/game/:id/moves" element={<Private><GameRecord /></Private>} />
+          <Route path="/game/:id/moves" element={<GameRecord />} />
           <Route path="/game/:id/analysis" element={<Private><Analysis /></Private>} />
           <Route path="/game/:id/review" element={<Private><Review /></Private>} />
           <Route path="/player/:handle" element={<Profile />}>
@@ -113,6 +119,8 @@ export function App() {
           <Route path="/verification" element={<Private><Verification /></Private>} />
           <Route path="/organizer" element={<Private><Organizer /></Private>} />
           <Route path="/blocks" element={<Private><Blocks /></Private>} />
+          <Route path="/account" element={<Private><Account /></Private>} />
+          <Route path="/account/closed" element={<AccountClosed />} />
           <Route path="/fairplay/reports" element={<Private><MyReports /></Private>} />
           <Route path="*" element={<p className="muted">გვერდი ვერ მოიძებნა.</p>} />
         </Routes>

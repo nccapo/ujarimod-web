@@ -17,6 +17,8 @@ export type Me = {
   title?: string
   /** When the account was created (only the owner sees it). */
   created_at?: string
+  /** The account is closed (OPEN-I05); a closed account never signs in again. */
+  closed?: boolean
 }
 
 export type Tokens = { account_id: string; access_token: string; expires_in: number }
@@ -37,6 +39,10 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     readonly fields?: Record<string, string>,
+    /** The rest of the error body (e.g. game_id, tournament_id). */
+    readonly extra: Record<string, unknown> = {},
+    /** Seconds from a Retry-After header, 0 when absent. */
+    readonly retryAfter = 0,
   ) {
     super(code)
   }
@@ -49,8 +55,20 @@ async function call<T>(path: string, init: RequestInit = {}, token?: string): Pr
   const res = await fetch(path, { ...init, headers, credentials: 'same-origin' })
   if (res.status === 204) return undefined as T
   const body = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(res.status, body.error ?? 'unknown', body.fields)
+  if (!res.ok) throw apiError(res, body)
   return body as T
+}
+
+/** apiError builds the error of a refused Identity call from its JSON body. */
+export function apiError(res: Pick<Response, 'status' | 'headers'>, body: Record<string, unknown>): ApiError {
+  const retry = Number(res.headers.get('Retry-After') ?? 0)
+  return new ApiError(
+    res.status,
+    typeof body.error === 'string' ? body.error : 'unknown',
+    body.fields as Record<string, string> | undefined,
+    body,
+    Number.isFinite(retry) && retry > 0 ? retry : 0,
+  )
 }
 
 const post = <T>(path: string, body?: unknown) =>

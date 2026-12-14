@@ -10,6 +10,7 @@ import { categoryIcon, GameList } from '../shell/GameList'
 import { IconBoard, IconChevron, IconFriends, IconMedal, IconPlus, IconPodium, IconRecent, IconSearch } from '../shell/icons'
 import { Panel, Stage } from '../shell/Stage'
 import { Avatar } from '../shell/Avatar'
+import { PlayerName } from '../components/PlayerName'
 
 type Ticket = { ticket_id: string; version: string; status: string; pool: { initial_ms: string; increment_ms: string; rated?: boolean } }
 type Match = { game_id?: string; status: string; color: string; opponent_player_id: string }
@@ -301,7 +302,7 @@ function PlayersTab() {
   const gw = useGateway()
   const nav = useNavigate()
   const [q, setQ] = useState('')
-  const [rows, setRows] = useState<{ rank: number; player: { handle: string }; display_rating: number }[] | null>(null)
+  const [rows, setRows] = useState<{ rank: number; player: { player_id?: string; handle: string; deleted?: boolean }; display_rating: number }[] | null>(null)
   useEffect(() => {
     void gw.request({ type: 'leaderboard.get', rating_pool: 'BLITZ', limit: 10 }).then((r) => {
       setRows(errorCode(r) ? [] : ((r.payload as { rows?: typeof rows }).rows ?? []))
@@ -328,10 +329,10 @@ function PlayersTab() {
       ) : (
         <ol className="pp-list">
           {rows.map((r) => (
-            <li key={r.player.handle}>
+            <li key={r.player.player_id ?? r.player.handle}>
               <span className="pp-rank">{r.rank}</span>
               <Avatar handle={r.player.handle} size={28} />
-              <Link to={`/player/${r.player.handle}`}>{r.player.handle}</Link>
+              <PlayerName p={r.player} />
               <b>{r.display_rating}</b>
             </li>
           ))}

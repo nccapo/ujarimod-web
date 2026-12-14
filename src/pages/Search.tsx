@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { validPrefix, type PlayerRef } from '../lib/reads'
 import { useReader } from '../lib/useReader'
+import { PlayerName } from '../components/PlayerName'
 
 /** PlayerSearch finds players by handle only (OPEN-V04 proposal). */
 export function PlayerSearch() {
@@ -48,7 +49,7 @@ export function PlayerSearch() {
       ) : (
         <ul className="found">
           {found.map((p) => (
-            <li key={p.player_id}><Link to={`/player/${p.handle}`}>{p.handle}</Link>{p.display_name ? <span className="muted"> · {p.display_name}</span> : null}</li>
+            <li key={p.player_id}><PlayerName p={p} />{p.display_name ? <span className="muted"> · {p.display_name}</span> : null}</li>
           ))}
         </ul>
       ))}

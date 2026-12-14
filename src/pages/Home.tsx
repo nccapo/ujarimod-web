@@ -14,6 +14,8 @@ import { categoryIcon, Control, GameList } from '../shell/GameList'
 import { IconBars, IconBolt, IconMedal, IconPodium } from '../shell/icons'
 import type { QuickStart } from './Lobby'
 import { useAssignments } from './Tournaments'
+import { playerLabel } from '../lib/deleted'
+import { PlayerName } from '../components/PlayerName'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 // The tournament card shows a calm opening position, not a live game.
@@ -157,7 +159,7 @@ function LastGameCard({ games }: { games: GameRow[] | null }) {
         <>
           <Avatar handle={last.opponent?.handle} size={28} />
           <span>
-            <b>vs {last.opponent?.handle ?? '—'}</b>
+            <b>vs {playerLabel(last.opponent)}</b>
             <small>
               <em className={`hm-out is-${last.outcome.toLowerCase()}`}>{outcomeText[last.outcome] ?? last.outcome}</em>
               {' · '}
@@ -272,7 +274,7 @@ function RankingLeaders({ myLine }: { myLine?: RankingRow }) {
             <li key={r.player.player_id} className={r.player.player_id === myLine?.player.player_id ? 'is-me' : ''}>
               <span className={`pp-rank is-${r.rank}`}>{r.rank}</span>
               <Avatar handle={r.player.handle} size={28} />
-              <Link to={`/player/${r.player.handle}`}>{r.player.handle}</Link>
+              <PlayerName p={r.player} />
               <b>{r.points ?? 0}</b>
             </li>
           ))}

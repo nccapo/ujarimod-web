@@ -10,6 +10,7 @@ import { useSession } from '../../lib/session'
 import { useReader } from '../../lib/useReader'
 import { verification } from '../../lib/verification'
 import { Avatar } from '../../shell/Avatar'
+import { DELETED_LABEL } from '../../lib/deleted'
 import { IconDots, IconSilhouette } from '../../shell/icons'
 import { ReportPlayer } from '../FairPlay'
 import './profile.css'
@@ -80,7 +81,7 @@ export function Profile() {
         if (!p.live) return
         setCard(c.card)
         setFreshness(c.freshness)
-        if (c.card.player.player_id) void verification.profileTitle(c.card.player.player_id).then((t) => p.live && setTitle(t))
+        if (c.card.player.player_id && !c.card.player.deleted) void verification.profileTitle(c.card.player.player_id).then((t) => p.live && setTitle(t))
         // The first page counts as the request in flight, so a tab that asks
         // for more games right away waits for it instead of fetching it again.
         const first = reader.games(c.card, undefined, PAGE).then(
@@ -161,6 +162,18 @@ export function Profile() {
       </div>
     )
   if (!card) return <ProfileSkeleton />
+  // A closed account (OPEN-I05): its games and results stay, under "deleted player", but the profile is gone.
+  if (card.player.deleted)
+    return (
+      <div className="pf">
+        <section className="pf-section pf-missing">
+          <IconSilhouette size={64} />
+          <h1>ეს ანგარიში წაშლილია</h1>
+          <p className="deleted-player">{DELETED_LABEL}</p>
+          <p>მოთამაშემ ანგარიში დახურა. მისი პარტიები და შედეგები რჩება სახელით „{DELETED_LABEL}“, პროფილი კი აღარ არსებობს.</p>
+        </section>
+      </div>
+    )
 
   const own = !!me && me.account_id === card.player.player_id
   const ctx: ProfileCtx = {

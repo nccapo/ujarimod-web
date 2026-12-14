@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError, identity, type LoginOptions, type LoginStep, type TOTPSetup as Setup } from '../lib/identity'
 import { fragment, groupKey, message, next, normalizeCode } from '../lib/login'
 import { useSession } from '../lib/session'
+import { TotpQR } from '../components/TotpQR'
 
 // Passwordless login (owner decision 2026-11-03): an emailed code or magic
 // link, or Google. The first login of an address asks for a handle (and,
@@ -347,13 +348,17 @@ export function TOTPSetupPage() {
       {setup ? (
         <>
           <p>
-            1. გახსენი ავთენტიფიკატორი აპლიკაცია (მაგალითად, Google Authenticator) და დაამატე ანგარიში ამ გასაღებით:
+            1. გახსენი ავთენტიფიკატორი აპლიკაცია (მაგალითად, Google Authenticator) და დაასკანერე ეს QR კოდი:
           </p>
+          <p className="totp-qr-wrap">
+            <TotpQR uri={setup.otpauth_uri} />
+          </p>
+          <p className="muted small">ვერ ასკანერებ? დაამატე ანგარიში ხელით, ამ გასაღებით:</p>
           <p className="notice">
             <code>{groupKey(setup.secret)}</code>
           </p>
           <p className="muted small">
-            აპლიკაცია ამავე მოწყობილობაზეა? <a href={setup.otpauth_uri}>გახსენი ბმულით</a>. გასაღები არავის გაუზიარო.
+            აპლიკაცია ამავე მოწყობილობაზეა? <a href={setup.otpauth_uri}>გახსენი ბმულით</a>. QR კოდი და გასაღები არავის გაუზიარო.
           </p>
           <label>
             2. შეიყვანე აპლიკაციის 6-ნიშნა კოდი

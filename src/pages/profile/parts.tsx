@@ -9,6 +9,7 @@ import type { GameRow, Rating } from '../../lib/reads'
 import { useSession } from '../../lib/session'
 import { Avatar } from '../../shell/Avatar'
 import { IconBolt, IconBullet, IconChevron, IconMedal, IconStopwatch, type IconComponent } from '../../shell/icons'
+import { DELETED_LABEL, recordNames } from '../../lib/deleted'
 
 export const poolIcon: Record<PoolId, IconComponent> = {
   RATING_POOL_BULLET: IconBullet,
@@ -219,8 +220,8 @@ export function Score({ g }: { g: GameRow }) {
 /** Players is a game row's two lines: White on top, the winner's colour square ringed. */
 export function Players({ g, handle, title }: { g: GameRow; handle: string; title?: string }) {
   const meWhite = g.color === 'COLOR_WHITE'
-  const me = { handle, won: g.outcome === 'WIN', title, rating: ratingBefore(g.rating) }
-  const them = { handle: g.opponent?.handle, won: g.outcome === 'LOSS', title: undefined as string | undefined, rating: ratingBefore(g.opponent_rating) }
+  const me = { handle, deleted: false, won: g.outcome === 'WIN', title, rating: ratingBefore(g.rating) }
+  const them = { handle: g.opponent?.handle, deleted: !!g.opponent?.deleted, won: g.outcome === 'LOSS', title: undefined as string | undefined, rating: ratingBefore(g.opponent_rating) }
   const lines = meWhite ? [{ ...me, white: true }, { ...them, white: false }] : [{ ...them, white: true }, { ...me, white: false }]
   const tournament = g.origin_type === 'ORIGIN_TYPE_TOURNAMENT' || !!g.tournament_id
   return (
@@ -230,7 +231,9 @@ export function Players({ g, handle, title }: { g: GameRow; handle: string; titl
           <Avatar handle={p.handle} size={24} />
           <span className={`pf-side is-${p.white ? 'white' : 'black'}${p.won ? ' is-winner' : ''}`} title={p.white ? 'თეთრები' : 'შავები'} />
           {p.title && <span className="pf-title is-small">{p.title}</span>}
-          {p.handle ? (
+          {p.deleted ? (
+            <span className="pf-player-name deleted-player">{DELETED_LABEL}</span>
+          ) : p.handle ? (
             <Link to={`/player/${p.handle}`} className="pf-player-name">{p.handle}</Link>
           ) : (
             <span className="pf-player-name is-unknown">უცნობი</span>
@@ -260,11 +263,13 @@ export function TimeCell({ g, withLabel = true }: { g: GameRow; withLabel?: bool
   )
 }
 
-/** ReviewCell opens the finished game's move list (signed in only; Game serves it to members). */
-export function ReviewCell({ g }: { g: GameRow }) {
-  const { me } = useSession()
-  if (!me) return <span className="pf-dim">—</span>
-  return <Link to={`/game/${g.game_id}/moves`} className="sh-btn sh-btn-glass pf-review">განხილვა</Link>
+/**
+ * ReviewCell opens the finished game's move list (signed out too, through
+ * the Gateway's public record route). The names travel in the link's state,
+ * since a signed-out page cannot resolve player ids to handles.
+ */
+export function ReviewCell({ g, handle }: { g: GameRow; handle?: string }) {
+  return <Link to={`/game/${g.game_id}/moves`} state={recordNames(g, handle)} className="sh-btn sh-btn-glass pf-review">განხილვა</Link>
 }
 
 /** GameTable is the overview's compact game history (the chess-site "Game History"). */
@@ -284,7 +289,7 @@ export function GameTable({ games, handle, title }: { games: GameRow[]; handle: 
           <TimeCell g={g} />
           <Players g={g} handle={handle} title={title} />
           <Score g={g} />
-          <div className="is-center"><ReviewCell g={g} /></div>
+          <div className="is-center"><ReviewCell g={g} handle={handle} /></div>
           <span className="pf-num is-center">{g.ply !== undefined ? moveCount(g.ply) : '—'}</span>
           <span className="pf-date is-end">{shortDate(g.finished_at)}</span>
         </div>

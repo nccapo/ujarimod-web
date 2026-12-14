@@ -9,7 +9,8 @@ import javakhaImage from '../assets/bots/javakha.jpg'
 import { castleTarget, checkOf, destsOf, isPromotion } from '../lib/cg'
 import { Ground } from '../lib/Ground'
 import { pgnResult, type GameRecord } from '../lib/pgn'
-import { useHandles } from '../lib/players'
+import { DELETED_LABEL } from '../lib/deleted'
+import { isDeletedId, useHandles } from '../lib/players'
 import { useGameRecord } from '../lib/record'
 import { accepts, classes, errors, notable, phaseClass, replay, review, type Cls, type GameReview, type MoveReview, type Phase, type PositionEval, type Side } from '../lib/review/classify'
 import { evalText, intro, lineSwing, resultOf, summary, talk } from '../lib/review/coach'
@@ -225,19 +226,26 @@ export function ReviewBoard({ rec, onBack, local }: { rec: GameRecord; onBack?: 
 
   if (analysing) return <AnalysisBoard rec={rec} local={local} at={ply} onBack={() => setAnalysing(false)} />
 
-  const white = local?.white ?? handles.get(rec.white_player_id) ?? 'თეთრი'
-  const black = local?.black ?? handles.get(rec.black_player_id) ?? 'შავი'
-  const people = { w: { name: white, id: rec.white_player_id }, b: { name: black, id: rec.black_player_id } }
+  // A closed account shows as a deleted player, with no profile link.
+  const nameOf = (id: string, fallback: string) => (isDeletedId(id) ? DELETED_LABEL : handles.get(id) ?? fallback)
+  const white = local?.white ?? nameOf(rec.white_player_id, 'თეთრი')
+  const black = local?.black ?? nameOf(rec.black_player_id, 'შავი')
+  const people = {
+    w: { name: white, id: rec.white_player_id, deleted: !local && isDeletedId(rec.white_player_id) },
+    b: { name: black, id: rec.black_player_id, deleted: !local && isDeletedId(rec.black_player_id) },
+  }
   const seat = (c: CgColor): Seat => {
     const p = c === 'white' ? people.w : people.b
     const mine = p.id === me?.account_id
     // A bot has no profile to link to.
+    if (p.deleted) return { label: p.name, link: false }
     return local && !mine ? { label: p.name, link: false, image: local.botImage } : { handle: p.name, me: mine }
   }
   const top: CgColor = orientation === 'white' ? 'black' : 'white'
   const avatarOf = (s: Side) => {
     const p = people[s]
     const mine = p.id === me?.account_id
+    if (p.deleted) return <Avatar size={56} className="rv-face" />
     return local && !mine ? <Avatar src={local.botImage} size={56} className="rv-face" /> : <Avatar handle={p.name} size={56} me={mine} className="rv-face" />
   }
 

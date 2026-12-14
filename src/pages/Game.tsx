@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js'
+import { DELETED_LABEL } from '../lib/deleted'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Api } from '@lichess-org/chessground/api'
 import type { Config } from '@lichess-org/chessground/config'
@@ -320,7 +321,7 @@ export function Game() {
     handle: c === myColor ? me?.handle : opponent || undefined,
     card: myColor && c !== myColor && opponentId ? opponentCardOf : undefined,
     me: c === myColor,
-    label: c === myColor ? me?.handle : 'მეტოქე',
+    label: c === myColor ? me?.handle : opponentCard?.player?.deleted ? DELETED_LABEL : 'მეტოქე',
     note: taken(c),
     thinking: running && !finished && snap.side_to_move === c && c !== myColor,
     clock: { ms: clock(c), side: c === 'COLOR_WHITE' ? ('white' as const) : ('black' as const), running: running && snap.side_to_move === c },
