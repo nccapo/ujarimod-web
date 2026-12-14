@@ -4,6 +4,7 @@ import { GoogleDone, Login, LoginLink, Signup, TOTP, TOTPSetupPage, VerifyEmail 
 import { Game } from './pages/Game'
 import { GameRecord } from './pages/GameRecord'
 import { Analysis } from './pages/Analysis'
+import { Review } from './pages/Review'
 import { Footer, Privacy, Rules, Terms } from './pages/Legal'
 import { Ranking } from './pages/Ranking'
 import { PlayerSearch } from './pages/Search'
@@ -92,6 +93,7 @@ export function App() {
           <Route path="/game/:id" element={<Private><Game /></Private>} />
           <Route path="/game/:id/moves" element={<Private><GameRecord /></Private>} />
           <Route path="/game/:id/analysis" element={<Private><Analysis /></Private>} />
+          <Route path="/game/:id/review" element={<Private><Review /></Private>} />
           <Route path="/player/:handle" element={<Profile />}>
             <Route index element={<Overview />} />
             <Route path="games" element={<GamesTab />} />

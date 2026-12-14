@@ -15,7 +15,7 @@ import { useHandles } from '../lib/players'
 import { PromotionPicker } from '../lib/PromotionPicker'
 import { useGameRecord } from '../lib/record'
 import { useGateway, useSession } from '../lib/session'
-import { IconDownload, IconFirst, IconFlip, IconHistory, IconLast, IconNext, IconPrev, IconResume, IconStop, IconTrash } from '../shell/icons'
+import { IconDownload, IconFirst, IconFlip, IconHistory, IconLast, IconNext, IconPrev, IconResume, IconReview, IconStop, IconTrash } from '../shell/icons'
 import { Panel, Stage } from '../shell/Stage'
 import './analysis.css'
 
@@ -84,7 +84,7 @@ export type LocalGame = { white: string; black: string; event: string; botImage?
  * it is the player's request for the engine (browser-analysis §6), so
  * Stockfish starts at once.
  */
-export function AnalysisBoard({ rec, onBack, local }: { rec: GameRecord; onBack?: () => void; local?: LocalGame }) {
+export function AnalysisBoard({ rec, onBack, local, at }: { rec: GameRecord; onBack?: () => void; local?: LocalGame; at?: number }) {
   const id = rec.game_id
   const gw = useGateway()
   const { me } = useSession()
@@ -106,13 +106,14 @@ export function AnalysisBoard({ rec, onBack, local }: { rec: GameRecord; onBack?
   const treeRef = useRef(tree)
   treeRef.current = tree
 
-  // The copy: once per loaded game, opened at the last move.
+  // The copy: once per loaded game, opened at the last move (or at the
+  // move the review was showing).
   useEffect(() => {
     const t = fromGame(rec.moves ?? [])
     setTree(t)
-    setCur(lineEnd(t, ROOT))
+    setCur(at !== undefined && t.nodes[at === 0 ? ROOT : `g${at}`] ? (at === 0 ? ROOT : `g${at}`) : lineEnd(t, ROOT))
     setResults(new Map())
-  }, [rec])
+  }, [rec]) // eslint-disable-line react-hooks/exhaustive-deps -- at matters only when the board opens
 
   // The engine starts with the board and stops with it: leaving frees the
   // worker (§5). One controller per mount, so React's dev double-mount
@@ -364,6 +365,7 @@ export function AnalysisBoard({ rec, onBack, local }: { rec: GameRecord; onBack?
                 <button type="button" className="sh-btn sh-btn-glass" onClick={removeHere}><IconTrash size={18} /> აქედან წაშლა</button>
               )}
               <button type="button" className="sh-btn sh-btn-glass" onClick={download}><IconDownload size={18} /> PGN ვარიაციებით</button>
+              {!onBack && !local && <Link className="sh-btn sh-btn-glass" to={`/game/${id}/review`}><IconReview size={18} /> მიმოხილვა</Link>}
               {!onBack && !local && <Link className="sh-btn sh-btn-glass" to={`/game/${id}/moves`}><IconHistory size={18} /> პარტია</Link>}
             </div>
           </div>
