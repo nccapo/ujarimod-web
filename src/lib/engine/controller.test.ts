@@ -151,6 +151,35 @@ describe('EngineController', () => {
     expect(workers).toHaveLength(2)
   })
 
+  it('carries the chosen move on the final update only', async () => {
+    const { c, w, updates } = setup()
+    await c.start()
+    c.analyse(req('a'))
+    w().say('info depth 3 multipv 1 score cp 20 pv e2e4')
+    // A weakened engine may choose a move that is not its line's first.
+    w().say('bestmove d2d4 ponder d7d5')
+    expect(updates.filter((u) => u.status === 'running').every((u) => u.bestmove === undefined)).toBe(true)
+    expect(updates[updates.length - 1]).toMatchObject({ status: 'done', bestmove: 'd2d4' })
+  })
+
+  it('sets Skill Level only when it changes, and restores full strength for a request without one', async () => {
+    const { c, w } = setup()
+    await c.start()
+    const skillCmds = () => w().sent.filter((s) => s.startsWith('setoption name Skill Level'))
+    c.analyse({ ...req('a'), skill: 3 })
+    w().say('bestmove e2e4')
+    c.analyse({ ...req('b'), skill: 3 })
+    w().say('bestmove e2e4')
+    expect(skillCmds()).toEqual(['setoption name Skill Level value 3'])
+    c.analyse({ ...req('c'), skill: 99 })
+    w().say('bestmove e2e4')
+    c.analyse(req('d'))
+    expect(skillCmds()).toEqual(['setoption name Skill Level value 3', 'setoption name Skill Level value 20'])
+    // The option goes before the search it applies to.
+    const sent = w().sent
+    expect(sent.indexOf('setoption name Skill Level value 3')).toBeLessThan(sent.indexOf('go depth 18 movetime 3000'))
+  })
+
   it('stop ends the search; dispose kills the worker', async () => {
     const { c, w, updates } = setup()
     await c.start()

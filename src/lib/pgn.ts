@@ -93,7 +93,8 @@ export function wrap(tokens: string[]): string {
   return lines.join('\n')
 }
 
-export type PgnNames = { white: string; black: string; site: string; event?: string }
+/** link false leaves out the Link tag: a game that is not on the platform (a bot game). */
+export type PgnNames = { white: string; black: string; site: string; event?: string; link?: boolean }
 
 /** pgnHeaders is the tag section of a finished game's PGN. */
 export function pgnHeaders(r: GameRecord, n: PgnNames): string[] {
@@ -116,7 +117,7 @@ export function pgnHeaders(r: GameRecord, n: PgnNames): string[] {
     tag('UTCTime', time),
     tag('TimeControl', initial ? `${initial}+${increment}` : '-'),
     tag('Termination', pgnTermination[r.termination ?? ''] ?? (result === '*' ? 'unterminated' : 'normal')),
-    tag('Link', `${n.site}/game/${r.game_id}/moves`),
+    ...(n.link === false ? [] : [tag('Link', `${n.site}/game/${r.game_id}/moves`)]),
   ]
 }
 

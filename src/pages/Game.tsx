@@ -464,7 +464,7 @@ export function Game() {
 }
 
 /** Sparks are the gold flecks that burst behind a won game's result card. */
-function Sparks() {
+export function Sparks() {
   const sparks = useMemo(
     () =>
       Array.from({ length: 16 }, (_, i) => {

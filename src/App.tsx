@@ -28,6 +28,7 @@ import { Organizer } from './pages/Organizer'
 import { Blocks } from './pages/Blocks'
 import { Home } from './pages/Home'
 import { PlayHub } from './pages/PlayHub'
+import { BotGame } from './pages/BotGame'
 import { Shell } from './shell/Shell'
 import { boardPage } from './shell/routes'
 
@@ -87,6 +88,7 @@ export function App() {
           <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/play" element={<Private><PlayHub /></Private>} />
           <Route path="/play/online" element={<Private><Lobby /></Private>} />
+          <Route path="/play/bot" element={<Private><BotGame /></Private>} />
           <Route path="/game/:id" element={<Private><Game /></Private>} />
           <Route path="/game/:id/moves" element={<Private><GameRecord /></Private>} />
           <Route path="/game/:id/analysis" element={<Private><Analysis /></Private>} />

@@ -11,6 +11,8 @@ export type Seat = {
   link?: boolean
   /** The signed-in player's own seat: a gold avatar. */
   me?: boolean
+  /** A picture instead of the letter tile (a bot). */
+  image?: string
   note?: ReactNode
   clock?: { ms: number; side: 'white' | 'black'; running: boolean }
   thinking?: boolean
@@ -89,7 +91,7 @@ function PlayerBar({ seat, below = false }: { seat: Seat; below?: boolean }) {
         </button>
       ) : (
         <>
-          <Avatar handle={seat.handle} size={40} className="st-bar-avatar" me={seat.me} />
+          <Avatar handle={seat.handle} size={40} className="st-bar-avatar" me={seat.me} src={seat.image} />
           <div className="st-bar-who">{who}</div>
         </>
       )}

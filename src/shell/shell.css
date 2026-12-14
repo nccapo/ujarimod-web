@@ -282,6 +282,7 @@ html:has(.shell), html:has(.shell) body { background: #12100D; }
 
 /* ---------- Avatars: rounded tiles ---------- */
 .sh-avatar { display: inline-grid; place-items: center; flex: none; border-radius: 28%; color: var(--sh-ink); font-family: var(--sh-display); font-weight: 800; line-height: 1; overflow: hidden; }
+img.sh-avatar.is-img { display: block; object-fit: cover; background: #0B2F44; }
 
 /* ---------- Buttons ---------- */
 .shell .sh-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 16px; border: 0; border-radius: 14px;
@@ -468,6 +469,7 @@ html:has(.shell), html:has(.shell) body { background: #12100D; }
   background: var(--sh-raise); color: var(--sh-text); text-align: left; text-decoration: none; cursor: pointer; font: inherit; transition: background-color .15s var(--sh-ease); }
 .shell .ft:hover { background: var(--sh-tile); color: var(--sh-text); }
 .ft .sh-tile { width: 48px; height: 48px; border-radius: 14px; }
+.ft .sh-tile .ft-face { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .shell .ft:hover .sh-tile { background: var(--sh-gold); color: var(--sh-on-gold); transform: scale(1.04); }
 .ft-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ft-title { display: flex; align-items: center; gap: 10px; color: var(--sh-ink); font: 800 17px/1.25 var(--sh-ka); }
