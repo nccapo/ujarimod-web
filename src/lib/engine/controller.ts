@@ -34,6 +34,8 @@ export type SearchRequest = {
   turn: 'w' | 'b'
   multipv: number
   limits: Limits
+  /** Stockfish's Skill Level, 0 (weakest) to 20 (full strength, the default). The bot plays with it; analysis never sets it. */
+  skill?: number
 }
 
 export type SearchStatus = 'running' | 'done' | 'stopped'
@@ -46,6 +48,8 @@ export type Update = {
   nps?: number
   /** Best line first. */
   lines: Line[]
+  /** The move the engine chose, once the search has ended (not on 'running'). */
+  bestmove?: string
 }
 
 export type Options = {
@@ -61,9 +65,10 @@ export type Options = {
   throttleMs?: number
 }
 
-type Current = { req: SearchRequest; lines: Line[]; depth: number; nodes?: number; nps?: number }
+type Current = { req: SearchRequest; lines: Line[]; depth: number; nodes?: number; nps?: number; bestmove?: string }
 
 const MAX_MULTIPV = 5
+const FULL_SKILL = 20
 
 export class EngineController {
   private o: Required<Options>
@@ -73,6 +78,7 @@ export class EngineController {
   private current: Current | null = null
   private pending: SearchRequest | null = null
   private multipv = 1
+  private skill = FULL_SKILL
   private waiting: { token: string; resolve: () => void } | null = null
   private timer: ReturnType<typeof setTimeout> | null = null
   private flushTimer: ReturnType<typeof setTimeout> | null = null
@@ -165,6 +171,7 @@ export class EngineController {
       if (gen !== this.gen) return
       this.post(`setoption name Hash value ${this.o.hashMb}`)
       this.multipv = 1
+      this.skill = FULL_SKILL
       await this.expect('isready', 'readyok', this.o.loadMs)
       if (gen !== this.gen) return
     } catch {
@@ -216,6 +223,11 @@ export class EngineController {
       this.post(`setoption name MultiPV value ${multipv}`)
       this.multipv = multipv
     }
+    const skill = Math.max(0, Math.min(FULL_SKILL, Math.floor(req.skill ?? FULL_SKILL)))
+    if (skill !== this.skill) {
+      this.post(`setoption name Skill Level value ${skill}`)
+      this.skill = skill
+    }
     const depth = Math.max(1, Math.min(99, Math.floor(req.limits.depth)))
     const movetime = Math.max(100, Math.floor(req.limits.movetime))
     this.current = { req, lines: [], depth: 0 }
@@ -260,8 +272,10 @@ export class EngineController {
       this.flushSoon(cur)
       return
     }
-    if (parseBestmove(line) !== null) {
+    const bestmove = parseBestmove(line)
+    if (bestmove !== null) {
       if (!cur) return
+      if (isUciMove(bestmove)) cur.bestmove = bestmove
       const wasStopping = this.state === 'stopping'
       this.clearTimer()
       this.current = null
@@ -301,6 +315,7 @@ export class EngineController {
       nodes: cur.nodes,
       nps: cur.nps,
       lines: cur.lines.filter(Boolean).slice(),
+      ...(status !== 'running' && cur.bestmove ? { bestmove: cur.bestmove } : {}),
     })
   }
 }

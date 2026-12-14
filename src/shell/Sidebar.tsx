@@ -37,6 +37,7 @@ import {
   IconShield,
   IconSignal,
   type IconComponent,
+  IconEngine,
 } from './icons'
 
 type Sub = { label: string; to: string; icon: IconComponent }
@@ -70,6 +71,7 @@ export function nav(me: Me | null): Item[] {
       groups: [
         [
           { label: 'ონლაინ თამაში', to: '/play/online', icon: IconBolt },
+          { label: 'ბოტთან თამაში', to: '/play/bot', icon: IconEngine },
           { label: 'ტურნირები', to: '/tournaments', icon: IconMedal },
         ],
         [

@@ -1,0 +1,28 @@
+/* /play/bot: the setup panel and the move list. The board, the player
+   bars and the game panel's status parts are shared with the game page. */
+
+.bt { display: flex; flex-direction: column; gap: 18px; }
+.bt-hero { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px; background: var(--sh-raise); }
+.bt-face { flex: none; width: 84px; height: 84px; border-radius: 20px; object-fit: cover; background: #0B2F44; box-shadow: 0 0 0 2px var(--sh-gold-line); }
+.bt-who { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bt-who b { color: var(--sh-ink); font: 900 24px/1.15 var(--sh-ka); }
+.bt-who span { color: var(--sh-text-3); font: 13px/1.4 var(--sh-ka); }
+
+.bt-field { display: flex; flex-direction: column; gap: 8px; }
+.bt-label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--sh-text-3); font: 700 13px var(--sh-ka); }
+.bt-label b { color: var(--sh-ink); font: 800 14px var(--sh-ka); }
+
+.bt-levels { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; padding: 4px; border-radius: 12px; background: var(--sh-raise); }
+.shell .bt-levels button { height: 38px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: var(--sh-text-2); font: 800 15px var(--sh-mono); cursor: pointer; transition: background-color .15s, color .15s; }
+.shell .bt-levels button:hover { background: var(--sh-tile); color: var(--sh-ink); }
+.shell .bt-levels button.is-on { background: var(--sh-gold); color: var(--sh-on-gold); }
+.shell .sh-seg button .sh-chip-dot { display: inline-block; vertical-align: -1px; margin-right: 4px; }
+
+.bt-retry { flex: none; margin-left: auto; height: 34px; padding: 0 12px; font-size: 13px; }
+
+.bt-moves { list-style: none; margin: 0; padding: 8px 10px; max-height: 240px; min-height: 64px; overflow-y: auto; border-radius: 14px; background: var(--sh-raise); }
+.bt-moves li { display: grid; grid-template-columns: 2.6em 1fr 1fr; gap: 6px; padding: 2px 4px; color: var(--sh-ink); font: 600 14px/1.6 var(--sh-mono); }
+.bt-moves li:nth-child(even) { background: rgb(255 255 255 / 0.025); border-radius: 6px; }
+.bt-num { color: var(--sh-text-3); font-weight: 500; }
+.bt-moves .is-last { color: var(--sh-gold); }
+.bt-moves li.bt-empty { display: block; color: var(--sh-text-3); font: 13px var(--sh-ka); }

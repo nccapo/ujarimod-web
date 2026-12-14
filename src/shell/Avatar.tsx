@@ -22,7 +22,9 @@ export function hue(handle: string): string[] {
   return palette[h % palette.length]
 }
 
-export function Avatar({ handle, size = 32, className = '', me = false }: { handle?: string; size?: number; className?: string; me?: boolean }) {
+export function Avatar({ handle, size = 32, className = '', me = false, src }: { handle?: string; size?: number; className?: string; me?: boolean; src?: string }) {
+  // A bot has a picture of its own.
+  if (src) return <img src={src} alt="" width={size} height={size} className={`sh-avatar is-img ${className}`} style={{ width: size, height: size }} />
   if (!handle) return <IconSilhouette size={size} className={`sh-avatar ${className}`} />
   const [bg, ink] = me ? ['var(--sh-gold, #E2B35E)', 'var(--sh-on-gold, #16130E)'] : hue(handle)
   return (

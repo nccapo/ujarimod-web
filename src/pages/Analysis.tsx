@@ -76,16 +76,19 @@ export function GameAnalysis({ id, onBack }: { id: string; onBack?: () => void }
   return <AnalysisBoard rec={rec} onBack={onBack} />
 }
 
+/** Local names a game that is not on the platform (a bot game): its players' names and PGN event, and no platform link. */
+export type LocalGame = { white: string; black: string; event: string; botImage?: string }
+
 /**
  * AnalysisBoard is the research workspace for one finished game. Opening
  * it is the player's request for the engine (browser-analysis §6), so
  * Stockfish starts at once.
  */
-export function AnalysisBoard({ rec, onBack }: { rec: GameRecord; onBack?: () => void }) {
+export function AnalysisBoard({ rec, onBack, local }: { rec: GameRecord; onBack?: () => void; local?: LocalGame }) {
   const id = rec.game_id
   const gw = useGateway()
   const { me } = useSession()
-  const handles = useHandles(gw, [rec.white_player_id, rec.black_player_id])
+  const handles = useHandles(gw, local ? [] : [rec.white_player_id, rec.black_player_id])
 
   const [tree, setTree] = useState<Tree | null>(null)
   const [cur, setCur] = useState(ROOT)
@@ -240,9 +243,14 @@ export function AnalysisBoard({ rec, onBack }: { rec: GameRecord; onBack?: () =>
 
   if (!tree || !node) return <p className="muted sh-loading">იტვირთება…</p>
 
-  const white = handles.get(rec.white_player_id) ?? 'თეთრი'
-  const black = handles.get(rec.black_player_id) ?? 'შავი'
-  const seat = (c: CgColor) => ({ handle: c === 'white' ? white : black, me: (c === 'white' ? rec.white_player_id : rec.black_player_id) === me?.account_id })
+  const white = local?.white ?? handles.get(rec.white_player_id) ?? 'თეთრი'
+  const black = local?.black ?? handles.get(rec.black_player_id) ?? 'შავი'
+  const seat = (c: CgColor) => {
+    const mineSeat = (c === 'white' ? rec.white_player_id : rec.black_player_id) === me?.account_id
+    const name = c === 'white' ? white : black
+    // A bot has no profile to link to.
+    return local && !mineSeat ? { label: name, link: false, image: local.botImage } : { handle: name, me: mineSeat }
+  }
   const top = orientation === 'white' ? 'black' : 'white'
 
   // The best known score of a node, for the PGN: a finished deep search,
@@ -256,7 +264,7 @@ export function AnalysisBoard({ rec, onBack }: { rec: GameRecord; onBack?: () =>
   }
 
   const download = () => {
-    const names = { white, black, site: location.origin }
+    const names = { white, black, site: location.origin, ...(local ? { event: local.event, link: false } : {}) }
     const evaluated = Object.keys(tree.nodes).some((n) => scoreOf(n))
     const headers = [...pgnHeaders(rec, names), ...(evaluated ? [`[Annotator "${ENGINE_NAME}, browser analysis"]`] : [])]
     const text = `${headers.join('\n')}\n\n${wrap([...movetext(tree, scoreOf), pgnResult[rec.result ?? ''] ?? '*'])}\n`
@@ -356,7 +364,7 @@ export function AnalysisBoard({ rec, onBack }: { rec: GameRecord; onBack?: () =>
                 <button type="button" className="sh-btn sh-btn-glass" onClick={removeHere}><IconTrash size={18} /> აქედან წაშლა</button>
               )}
               <button type="button" className="sh-btn sh-btn-glass" onClick={download}><IconDownload size={18} /> PGN ვარიაციებით</button>
-              {!onBack && <Link className="sh-btn sh-btn-glass" to={`/game/${id}/moves`}><IconHistory size={18} /> პარტია</Link>}
+              {!onBack && !local && <Link className="sh-btn sh-btn-glass" to={`/game/${id}/moves`}><IconHistory size={18} /> პარტია</Link>}
             </div>
           </div>
         </Panel>

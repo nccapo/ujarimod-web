@@ -1,12 +1,16 @@
+import { javakha } from '../lib/bot'
 import { BoardView } from '../lib/Ground'
 import { useGateway, useSession } from '../lib/session'
 import { playable } from '../lib/tournament'
 import { rating, useMyCard } from '../lib/useMyCard'
-import { IconBars, IconBolt, IconHistory, IconMedal, IconPeople, IconPodium } from '../shell/icons'
+import { IconBars, IconBolt, IconHistory, IconMedal, IconPeople, IconPodium, type IconComponent } from '../shell/icons'
 import { Feature, Panel, Stage } from '../shell/Stage'
 import { useAssignments } from './Tournaments'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+
+/** The bot's face fills its entry's tile. */
+const BotFace: IconComponent = ({ size = 24, className = '' }) => <img src={javakha.image} alt="" width={size} height={size} className={`ft-face ${className}`.trim()} />
 
 /** PlayHub is /play: the board waiting for a game and every way to start one. */
 export function PlayHub() {
@@ -34,6 +38,7 @@ export function PlayHub() {
               />
             )}
             <Feature to="/play/online" icon={IconBolt} title="ონლაინ თამაში" sub="ითამაშე შენი დონის მოთამაშესთან" />
+            <Feature to="/play/bot" icon={BotFace} title={`ითამაშე ${javakha.name}სთან`} sub="Stockfish-ის 8 დონე, რეიტინგის გარეშე" />
             <Feature to="/tournaments" icon={IconMedal} title="ტურნირები" sub="შვეიცარიული სისტემა და Ranking-ის ქულები" />
             <Feature to="/ranking" icon={IconBars} title="Chessing Ranking" sub="ვინ ლიდერობს სეზონის ცხრილში" />
             <Feature to="/leaderboard" icon={IconPodium} title="რეიტინგების ცხრილი" sub="საუკეთესოები Bullet, Blitz და Rapid-ში" />
