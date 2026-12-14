@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { play, resigned, type Played } from './bot'
-import { endMood, moodOf, pick, quotes, SLOW_MS, type Mood } from './botQuotes'
+import { endMood, kutaisi, moodOf, pick, quotes, SLOW_MS, type Mood } from './botQuotes'
 
 const game = (...uci: string[]): Played[] => {
   let m: Played[] = []
@@ -19,6 +19,14 @@ describe('ჯავახა quotes', () => {
       expect(new Set(lines).size, mood).toBe(lines.length)
     }
     expect(quotes.move.length).toBeGreaterThanOrEqual(20)
+  })
+
+  it('speaks the Kutaisi way in every mood, mixed in with the plain lines', () => {
+    for (const [mood, lines] of Object.entries(kutaisi)) {
+      expect(lines.length, mood).toBeGreaterThanOrEqual(2)
+      for (const line of lines) expect(quotes[mood as Mood], mood).toContain(line)
+    }
+    expect(kutaisi.move.some((l) => l.includes('რავა'))).toBe(true)
   })
 
   it('never says the same line twice in a row when it has another', () => {
