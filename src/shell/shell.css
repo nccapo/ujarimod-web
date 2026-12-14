@@ -398,6 +398,14 @@ img.sh-avatar.is-img { display: block; object-fit: cover; background: #0B2F44; }
 .st-captured .is-black-pieces { color: #16130E; text-shadow: 0 0 1px #CFC6B6, 0 0 1px #CFC6B6, 0 0 1px #CFC6B6; }
 .st-captured .is-white-pieces { color: #F3ECDF; text-shadow: 0 0 1px #16130E, 0 0 1px #16130E; }
 .st-captured b { color: var(--sh-text-3); font: 700 12px var(--sh-mono); letter-spacing: 0; }
+.st-bar-who:has(+ .st-say) { flex: 0 0 auto; max-width: 40%; }
+.st-say { position: relative; flex: 0 1 auto; min-width: 0; max-width: 420px; margin: 0 auto 0 6px; padding: 7px 12px; border-radius: 14px; background: var(--sh-card); color: var(--sh-text);
+  box-shadow: inset 0 0 0 1px var(--sh-line-2), 0 6px 18px rgb(0 0 0 / .18); font: 13px/1.35 var(--sh-ka); transform-origin: left center; animation: st-say .32s var(--sh-ease); }
+.st-say > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.st-say::before { content: ''; position: absolute; left: -5px; top: 50%; width: 10px; height: 10px; margin-top: -5px; background: inherit; transform: rotate(45deg);
+  box-shadow: inset 1px -1px 0 0 var(--sh-line-2); }
+@keyframes st-say { from { opacity: 0; transform: scale(.85) translateX(-6px); } }
+@media (prefers-reduced-motion: reduce) { .st-say { animation: none; } }
 .st-thinking { display: inline-flex; align-items: center; gap: 4px; color: var(--sh-gold); }
 .st-thinking i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: st-dot 1s infinite; }
 .st-thinking i:nth-child(2) { animation-delay: .15s; }
