@@ -1,0 +1,40 @@
+/* Board styles (lib/boards.ts), chosen in the settings menu and set on
+   <html data-board>. No attribute is the Chessing sand and bronze of
+   tokens.css and shell/shell.css. Each style sets the square colours and the
+   coordinates' colours on both, so the player pages and the admin panel follow.
+   The photo boards (src/assets/boards, AGPLv3+) draw the whole board as one
+   image; their colours are the photos' average and serve the small previews. */
+
+:root[data-board='green'], :root[data-board='green'] .shell {
+  --board-light: #EEEED2; --board-dark: #769656;
+  --board-note-on-light: #769656; --board-note-on-dark: #EEEED2;
+}
+:root[data-board='blue'], :root[data-board='blue'] .shell {
+  --board-light: #DEE3E6; --board-dark: #8CA2AD;
+  --board-note-on-light: #788F9B; --board-note-on-dark: #DEE3E6;
+}
+:root[data-board='wood'], :root[data-board='wood'] .shell {
+  --board-light: #AA8759; --board-dark: #967148;
+  --board-note-on-light: #5A3D1C; --board-note-on-dark: #F1E0C4;
+}
+:root[data-board='marble'], :root[data-board='marble'] .shell {
+  --board-light: #778D76; --board-dark: #6E846E;
+  --board-note-on-light: #2F3F30; --board-note-on-dark: #E6EEE2;
+}
+:root[data-board='maple'], :root[data-board='maple'] .shell {
+  --board-light: #D1A475; --board-dark: #C68F5E;
+  --board-note-on-light: #7A4A22; --board-note-on-dark: #FBEBD6;
+}
+:root[data-board='leather'], :root[data-board='leather'] .shell {
+  --board-light: #C9B686; --board-dark: #C4A252;
+  --board-note-on-light: #6E5420; --board-note-on-dark: #FBF1D8;
+}
+
+/* The photo is a whole 8×8 board, a8 light like the drawn ones. The
+   profile's "your theme" strip shows 30px squares: 240px is one board. */
+:root[data-board='wood'] :is(.ujr-ground cg-board, .pf-theme-board) { background-image: url('../assets/boards/wood.jpg'); }
+:root[data-board='marble'] :is(.ujr-ground cg-board, .pf-theme-board) { background-image: url('../assets/boards/marble.jpg'); }
+:root[data-board='maple'] :is(.ujr-ground cg-board, .pf-theme-board) { background-image: url('../assets/boards/maple.jpg'); }
+:root[data-board='leather'] :is(.ujr-ground cg-board, .pf-theme-board) { background-image: url('../assets/boards/leather.jpg'); }
+:root:is([data-board='wood'], [data-board='marble'], [data-board='maple'], [data-board='leather']) .ujr-ground cg-board { background-size: 100% 100%; }
+:root:is([data-board='wood'], [data-board='marble'], [data-board='maple'], [data-board='leather']) .pf-theme-board { background-size: 240px 240px; }

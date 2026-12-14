@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { boardCredit } from '../lib/boards'
 import { pieceCredit } from '../lib/pieces'
 
 // Rules, privacy and terms pages (launch-scope OPEN-W03). Every text here
@@ -190,6 +191,7 @@ export function Footer() {
       <Link to="/terms">მომსახურების პირობები</Link>
       <span className="muted small">{DRAFT}</span>
       <span className="muted small">{pieceCredit}</span>
+      <span className="muted small">{boardCredit}</span>
     </footer>
   )
 }

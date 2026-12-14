@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { isAdmin } from '../lib/fairplay'
 import type { Me } from '../lib/identity'
 import { useSession } from '../lib/session'
 import { themeChoices, useTheme } from '../lib/theme'
-import { pieceCredit, pieceSets, usePieceSet } from '../lib/pieces'
+import { boardCredit, boardStyles, useBoardStyle } from '../lib/boards'
+import { pieceSets, pieceUrl, usePieceSet } from '../lib/pieces'
 import { useInboxBadge } from '../pages/Inbox'
 import { Avatar } from './Avatar'
 import { Logo } from './Logo'
@@ -341,11 +342,14 @@ function SignedOut() {
   )
 }
 
-/** Settings is the gear's popover: theme, piece set and sign-out. */
+/** Settings is the gear's popover: theme, piece set, board and sign-out. */
 function Settings() {
   const { me, logout } = useSession()
   const { choice, pick } = useTheme()
   const pieces = usePieceSet()
+  const board = useBoardStyle()
+  const set = pieceSets.find((c) => c.key === pieces.set) ?? pieceSets[0]
+  const style = boardStyles.find((b) => b.key === board.style) ?? boardStyles[0]
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -379,15 +383,31 @@ function Settings() {
             ))}
           </div>
           <p className="sh-pop-note">„სისტემა“ აქ მუქ თემას ნიშნავს; ღია თემა მხოლოდ არჩევით ირთვება.</p>
-          <div className="sh-pop-label sh-pop-label-gap">ფიგურები</div>
-          <div className="sh-seg" role="group" aria-label="ფიგურები">
+          <div className="sh-pop-label sh-pop-label-gap">ფიგურები: {set.label}</div>
+          <div className="sh-picks" role="group" aria-label="ფიგურები">
             {pieceSets.map((c) => (
-              <button key={c.key} type="button" aria-pressed={pieces.set === c.key} onClick={() => pieces.pick(c.key)}>
-                {c.label}
+              <button key={c.key} type="button" aria-pressed={pieces.set === c.key} aria-label={c.label} title={c.label} onClick={() => pieces.pick(c.key)}>
+                <img src={pieceUrl(c.key, 'wN')} alt="" />
               </button>
             ))}
           </div>
-          <p className="sh-pop-note">{pieceCredit}</p>
+          <p className="sh-pop-note">{set.credit}</p>
+          <div className="sh-pop-label sh-pop-label-gap">დაფა: {style.label}</div>
+          <div className="sh-picks" role="group" aria-label="დაფა">
+            {boardStyles.map((b) => (
+              <button
+                key={b.key}
+                type="button"
+                className={`sh-pick-board is-${b.key}`}
+                style={{ '--pick-light': b.light, '--pick-dark': b.dark } as CSSProperties}
+                aria-pressed={board.style === b.key}
+                aria-label={b.label}
+                title={b.label}
+                onClick={() => board.pick(b.key)}
+              />
+            ))}
+          </div>
+          {style.photo && <p className="sh-pop-note">{boardCredit}</p>}
           {me && (
             <PopLink onClick={() => void logout()}>
               <IconLogout size={18} /> გასვლა

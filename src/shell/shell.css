@@ -218,6 +218,19 @@ html:has(.shell), html:has(.shell) body { background: #12100D; }
 .shell .sh-seg button:hover { color: var(--sh-ink); background: transparent; }
 .shell .sh-seg button[aria-pressed='true'] { background: var(--sh-tile); color: var(--sh-ink); }
 .sh-pop-label-gap { margin-top: 14px; }
+/* Piece and board pickers: a tile per choice, the chosen one ringed in gold. */
+.sh-picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 12px; background: var(--sh-raise); }
+.shell .sh-picks button { height: 44px; padding: 4px; border: 0; border-radius: 9px; background: transparent; cursor: pointer; transition: background-color .2s, box-shadow .2s; }
+.shell .sh-picks button:hover { background: var(--sh-tile); }
+.shell .sh-picks button[aria-pressed='true'] { background: var(--sh-tile); box-shadow: inset 0 0 0 2px var(--sh-gold); }
+.shell .sh-picks button:focus-visible { outline: 2px solid var(--sh-gold); outline-offset: 1px; }
+.sh-picks img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.shell .sh-picks .sh-pick-board, .shell .sh-picks .sh-pick-board:hover, .shell .sh-picks .sh-pick-board[aria-pressed='true'] { background: repeating-conic-gradient(var(--pick-dark) 0 25%, var(--pick-light) 0 50%) 0 0 / 50% 50%; background-clip: content-box; }
+.shell .sh-picks .sh-pick-board[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--sh-gold); }
+.shell .sh-picks .sh-pick-board.is-wood { background: url('../assets/boards/wood.jpg') center / cover content-box; }
+.shell .sh-picks .sh-pick-board.is-marble { background: url('../assets/boards/marble.jpg') center / cover content-box; }
+.shell .sh-picks .sh-pick-board.is-maple { background: url('../assets/boards/maple.jpg') center / cover content-box; }
+.shell .sh-picks .sh-pick-board.is-leather { background: url('../assets/boards/leather.jpg') center / cover content-box; }
 .sh-pop-note { margin: 8px 0 0; font-size: 11.5px; line-height: 15px; color: var(--sh-text-3); }
 .shell .sh-pop-link { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 12px; padding: 10px 8px; border: 0; border-top: 1px solid var(--sh-line);
   border-radius: 0; background: transparent; color: var(--sh-text); font: 700 14px var(--sh-ka); cursor: pointer; }
