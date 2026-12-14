@@ -2,7 +2,8 @@
 // launch-scope.md OPEN-M02 release-2 proposal). Only the blocker sees the
 // list; the blocked player is never told.
 
-export type BlockedPlayer = { player_id: string; handle: string; blocked_at?: string }
+/** closed: the other account was closed; handle is then empty (render "deleted player"). */
+export type BlockedPlayer = { player_id: string; handle: string; blocked_at?: string; closed?: boolean }
 
 export const blockMsg = (playerId: string, handle: string) => ({ type: 'matchmaking.block', player_id: playerId, handle })
 export const unblockMsg = (playerId: string) => ({ type: 'matchmaking.unblock', player_id: playerId })

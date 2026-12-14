@@ -68,6 +68,8 @@ button.danger { background: var(--danger); color: var(--bg); border: 1px solid v
 button.danger:hover { background: color-mix(in srgb, var(--danger) 86%, var(--text)); color: var(--bg); }
 button.link, button.link:hover { background: none; color: var(--muted); padding: 0; }
 .muted { color: var(--muted); }
+/* A closed account (OPEN-I05): muted, never a link. */
+.deleted-player { color: var(--muted); font-style: italic; }
 .error { color: var(--danger); margin: 0; }
 .notice { background: var(--active); border: 1px solid var(--border); padding: 10px 14px; border-radius: var(--radius-md); }
 .banner { background: var(--danger); color: var(--bg); text-align: center; padding: 6px; font-size: 0.9rem; }
@@ -195,3 +197,34 @@ section.card { margin-bottom: 16px; }
 .admin .card, .tournament-admin { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
 .admin .pre { white-space: pre-wrap; }
 .incident .row { flex-wrap: wrap; }
+
+/* TOTP setup: the QR code stays dark on white in every theme. */
+.totp-qr-wrap {
+  display: flex;
+  justify-content: center;
+}
+.totp-qr {
+  border-radius: 8px;
+  max-width: 100%;
+  height: auto;
+}
+
+/* Account settings and closure (pages/Account.tsx). */
+.account { max-width: 720px; display: flex; flex-direction: column; gap: 20px; }
+.account-facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0 0 12px; }
+.account-facts dt { color: var(--muted); }
+.account-facts dd { margin: 0; overflow-wrap: anywhere; }
+.danger-zone { border-color: var(--danger); }
+.danger-zone h2 { color: var(--danger); margin-top: 0; }
+.close-list { display: flex; flex-direction: column; gap: 8px; padding-left: 20px; }
+.close-form { display: flex; flex-direction: column; gap: 8px; max-width: 420px; }
+.close-form input { font-size: 1rem; }
+.check { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
+.danger-zone .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 8px; }
+/* Tournament admin corrections (pages/Tournaments.tsx). */
+.corrected-mark { font-size: 0.8rem; color: var(--muted); margin-left: 4px; }
+.tadmin-dialog { position: fixed; inset: 0; background: color-mix(in srgb, #000 55%, transparent); display: grid; place-items: center; z-index: 50; padding: 16px; }
+.tadmin-dialog > form { max-width: 520px; width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.tadmin-dialog textarea { min-height: 80px; }
+.tadmin-dialog .row { display: flex; flex-wrap: wrap; gap: 12px; }
+button.inline-admin { padding: 2px 8px; font-size: 0.8rem; margin-left: 6px; }

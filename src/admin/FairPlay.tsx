@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { command, errorCode, type Msg } from '../lib/gateway'
-import { useHandles } from '../lib/players'
+import { isDeletedId, useHandles, whoOf } from '../lib/players'
+import { DELETED_LABEL } from '../lib/deleted'
+import { PlayerName } from '../components/PlayerName'
 import { useGateway, useSession } from '../lib/session'
 import {
   actionStatusLabels,
@@ -87,7 +89,7 @@ export function FairPlayCases() {
                 <tr key={c.case_id}>
                   <td className="ua-num"><Link to={`/admin/fairplay/case/${c.case_id}`}>{when(c.opened_at)}</Link></td>
                   <td>{caseKindLabels[c.kind] ?? c.kind}</td>
-                  <td>{handles.get(c.accused_id) ?? <span className="ua-muted">…</span>}</td>
+                  <td>{handles && <PlayerName p={whoOf(c.accused_id)} fallback="…" />}</td>
                   <td className="ua-num">{c.report_count ?? 0}</td>
                   <td><Finding f={c.decision?.finding} /></td>
                 </tr>
@@ -167,7 +169,7 @@ export function FairPlayCase() {
     ...(detail?.decisions ?? []).map((d) => d.decided_by ?? ''),
     ...(detail?.audit ?? []).map((a) => a.actor),
   ])
-  const who = (pid?: string) => (pid ? handles.get(pid) ?? pid.slice(0, 8) : '—')
+  const who = (pid?: string) => (pid ? (isDeletedId(pid) ? DELETED_LABEL : handles.get(pid) ?? pid.slice(0, 8)) : '—')
 
   // after shows a mutation's outcome and reads the fresh case; a version
   // conflict means another admin changed it meanwhile.
@@ -195,7 +197,7 @@ export function FairPlayCase() {
         badges={<span className={`ua-badge ${open ? 'ua-badge--info ua-badge--hollow' : 'ua-badge--neutral'}`}>{caseStatusLabels[c.status] ?? c.status}</span>} />
 
       <div className="ua-facts">
-        <div><span>ბრალდებული</span><strong>{accused ? <Link to={`/player/${accused}`}>{accused}</Link> : <span className="ua-mono">{c.accused_id}</span>}</strong></div>
+        <div><span>ბრალდებული</span><strong>{isDeletedId(c.accused_id) ? <span className="deleted-player">{DELETED_LABEL}</span> : accused ? <Link to={`/player/${accused}`}>{accused}</Link> : <span className="ua-mono">{c.accused_id}</span>}</strong> <Link className="ua-small" to={`/admin/users/${c.accused_id}`}>მომხმარებლის ბარათი</Link></div>
         <div><span>გაიხსნა</span><strong className="ua-num">{when(c.opened_at)}</strong></div>
         <div><span>სად</span><strong>{c.tournament_id ? <Link to={`/tournament/${c.tournament_id}`}>ტურნირი</Link> : c.game_id ? <Link to={`/game/${c.game_id}`}>პარტია</Link> : '—'}</strong></div>
         <div><span>ვერსია</span><strong className="ua-num">{c.version}</strong></div>

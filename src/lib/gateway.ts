@@ -54,6 +54,11 @@ export async function command(gw: Gateway, m: Msg, attempts = 3): Promise<Msg | 
   return null
 }
 
+/** accountClosed says the Gateway closed the socket because the account was closed (1008 "account closed"). */
+export function accountClosed(ev: Pick<CloseEvent, 'code' | 'reason'>): boolean {
+  return ev.reason === 'account closed'
+}
+
 export class Gateway {
   private ws?: WebSocket
   private waiters = new Map<string, (m: Msg) => void>()
@@ -168,6 +173,13 @@ export class Gateway {
       this.setStatus('offline')
       this.waiters.forEach((w) => w({ type: 'error', code: 'DISCONNECTED' }))
       this.waiters.clear()
+      // The account was closed (OPEN-I05): it never signs in again, so stop
+      // reconnecting and let the session sign this tab out.
+      if (accountClosed(ev)) {
+        this.closed = true
+        this.emit('account-closed', { type: 'account-closed' })
+        return
+      }
       if (this.closed) return
       const delay = Math.min(10_000, 500 * 2 ** this.retry++) * (0.5 + Math.random() / 2)
       setTimeout(() => this.open(), delay)

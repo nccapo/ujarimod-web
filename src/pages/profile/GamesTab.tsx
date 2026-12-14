@@ -5,6 +5,7 @@ import { matches, moveCount, poolFromSlug, poolName, poolOfGame, POOLS, poolShor
 import type { Card, GameRow, GamesFilter, Reader } from '../../lib/reads'
 import { IconBoard, IconMenu } from '../../shell/icons'
 import { BoardThumb, Delta, GameTable, Players, PoolIcon, ReviewCell, Score } from './parts'
+import { recordNames } from '../../lib/deleted'
 import { useProfile } from './Profile'
 
 type Result = '' | 'win' | 'draw' | 'loss'
@@ -205,13 +206,13 @@ function BoardRow({ g, handle, title }: { g: GameRow; handle: string; title: str
   const delta = g.rating?.display_rating ? Number(g.rating.display_delta ?? 0) : undefined
   return (
     <div className="pf-gb-row">
-      <Link to={`/game/${g.game_id}/moves`} className="pf-gb-preview" aria-label="პარტიის სვლები">
+      <Link to={`/game/${g.game_id}/moves`} state={recordNames(g, handle)} className="pf-gb-preview" aria-label="პარტიის სვლები">
         <BoardThumb gameId={g.game_id} fen={g.final_fen} flip={g.color === 'COLOR_BLACK'} />
       </Link>
       <div className="pf-gb-icon" title={pool ? poolName[pool] : undefined}><PoolIcon pool={pool} size={24} /></div>
       <Players g={g} handle={handle} title={title} />
       <Score g={g} />
-      <div className="is-center"><ReviewCell g={g} /></div>
+      <div className="is-center"><ReviewCell g={g} handle={handle} /></div>
       <span className="pf-date is-end">{shortDate(g.finished_at)}</span>
       <div className="pf-gb-foot">
         {g.ply !== undefined && <span>{moveCount(g.ply)} სვლა</span>}

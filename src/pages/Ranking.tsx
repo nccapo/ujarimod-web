@@ -7,6 +7,7 @@ import { awardReasons, awardStatuses, categories, date } from '../lib/labels'
 import type { RankingRow } from '../lib/reads'
 import { useSession } from '../lib/session'
 import { useReader } from '../lib/useReader'
+import { PlayerName } from '../components/PlayerName'
 
 const PAGE = 50
 
@@ -14,7 +15,7 @@ function Row({ r, mine }: { r: RankingRow; mine?: boolean }) {
   return (
     <tr className={mine ? 'mine' : ''}>
       <td>{r.rank}</td>
-      <td><Link to={`/player/${r.player.handle}`}>{r.player.handle}</Link></td>
+      <td><PlayerName p={r.player} /></td>
       <td><b>{r.points ?? 0}</b></td>
       <td className="muted">{r.grand_slam_points ?? 0}</td>
       <td className="muted">{r.masters_points ?? 0}</td>

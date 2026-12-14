@@ -113,11 +113,12 @@ export function nav(me: Me | null): Item[] {
       label: 'მოთამაშეები',
       to: '/players',
       icon: IconPeople,
-      match: (p) => p.startsWith('/player') || p === '/blocks' || p === '/verification',
+      match: (p) => p.startsWith('/player') || p === '/blocks' || p === '/verification' || p === '/account',
       groups: [
         [
           { label: 'მოთამაშის ძებნა', to: '/players', icon: IconSearch },
           { label: 'ჩემი პროფილი', to: mine, icon: IconPerson },
+          { label: 'ანგარიში', to: '/account', icon: IconGear },
         ],
         [
           { label: 'ვერიფიკაცია', to: '/verification', icon: IconShield },
@@ -433,6 +434,11 @@ function Settings() {
             ))}
           </div>
           {back.photo && <p className="sh-pop-note">{backdropCredit}</p>}
+          {me && (
+            <Link to="/account" className="sh-pop-link" onClick={() => setOpen(false)}>
+              <IconGear size={18} /> ანგარიში
+            </Link>
+          )}
           {me && (
             <PopLink onClick={() => void logout()}>
               <IconLogout size={18} /> გასვლა

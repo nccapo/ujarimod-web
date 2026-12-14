@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { DELETED_LABEL } from '../lib/deleted'
 import { poolName, POOLS, ratingOf, type PoolId } from '../lib/profile'
 import type { Card } from '../lib/reads'
 import { score, useHeadToHead } from '../lib/useHeadToHead'
@@ -34,8 +35,14 @@ export function PlayerCard({ playerId, handle, card, onReport, blockedNote, onCl
       <div className="pc-head">
         <Avatar handle={handle} size={52} className="pc-avatar" />
         <div className="pc-who">
-          <span className="pc-name">{handle}</span>
-          <Link to={`/player/${handle}`} className="pc-link" onClick={onClose}>პროფილის ნახვა <span aria-hidden>›</span></Link>
+          {card?.player?.deleted ? (
+            <span className="pc-name deleted-player">{DELETED_LABEL}</span>
+          ) : (
+            <>
+              <span className="pc-name">{handle}</span>
+              <Link to={`/player/${handle}`} className="pc-link" onClick={onClose}>პროფილის ნახვა <span aria-hidden>›</span></Link>
+            </>
+          )}
         </div>
       </div>
 

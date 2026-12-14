@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { command, errorCode } from '../lib/gateway'
-import { useHandles } from '../lib/players'
+import { useHandles, whoOf } from '../lib/players'
+import { PlayerName } from '../components/PlayerName'
 import { useGateway, useSession } from '../lib/session'
 import {
   caseKindLabels,
@@ -207,10 +208,9 @@ export function MyReports() {
           <thead><tr><th>მოთამაშე</th><th>სად</th><th>კატეგორია</th><th>სტატუსი</th><th>თარიღი</th></tr></thead>
           <tbody>
             {reports.map((r) => {
-              const h = handles.get(r.accused_id)
               return (
                 <tr key={r.report_id}>
-                  <td>{h ? <Link to={`/player/${h}`}>{h}</Link> : <span className="muted">…</span>}</td>
+                  <td>{handles && <PlayerName p={whoOf(r.accused_id)} fallback="…" />}</td>
                   <td>
                     {r.tournament_id ? <Link to={`/tournament/${r.tournament_id}`}>ტურნირი</Link> : caseKindLabels[r.kind ?? ''] ?? 'პარტია'}
                   </td>

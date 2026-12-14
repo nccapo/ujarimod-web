@@ -11,7 +11,8 @@ import { EngineController, type EngineState, type Limits, type Update, type Work
 import { formatScore, pvSan, whiteShare, type Score } from '../lib/engine/uci'
 import { Ground } from '../lib/Ground'
 import { pgnFileName, pgnHeaders, pgnResult, wrap, type GameRecord } from '../lib/pgn'
-import { useHandles } from '../lib/players'
+import { isDeletedId, useHandles } from '../lib/players'
+import { DELETED_LABEL } from '../lib/deleted'
 import { PromotionPicker } from '../lib/PromotionPicker'
 import { useGameRecord } from '../lib/record'
 import { useGateway, useSession } from '../lib/session'
@@ -244,12 +245,15 @@ export function AnalysisBoard({ rec, onBack, local, at }: { rec: GameRecord; onB
 
   if (!tree || !node) return <p className="muted sh-loading">იტვირთება…</p>
 
-  const white = local?.white ?? handles.get(rec.white_player_id) ?? 'თეთრი'
-  const black = local?.black ?? handles.get(rec.black_player_id) ?? 'შავი'
+  const nameOf = (id: string, fallback: string) => (isDeletedId(id) ? DELETED_LABEL : handles.get(id) ?? fallback)
+  const white = local?.white ?? nameOf(rec.white_player_id, 'თეთრი')
+  const black = local?.black ?? nameOf(rec.black_player_id, 'შავი')
   const seat = (c: CgColor) => {
-    const mineSeat = (c === 'white' ? rec.white_player_id : rec.black_player_id) === me?.account_id
+    const id = c === 'white' ? rec.white_player_id : rec.black_player_id
+    const mineSeat = id === me?.account_id
     const name = c === 'white' ? white : black
-    // A bot has no profile to link to.
+    // A bot or a deleted player has no profile to link to.
+    if (!local && isDeletedId(id)) return { label: name, link: false }
     return local && !mineSeat ? { label: name, link: false, image: local.botImage } : { handle: name, me: mineSeat }
   }
   const top = orientation === 'white' ? 'black' : 'white'

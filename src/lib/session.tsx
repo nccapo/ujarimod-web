@@ -10,6 +10,8 @@ type Session = {
   loading: boolean
   gateway: Gateway | null
   status: Status
+  /** True once this tab learnt the account was closed (OPEN-I05); pages then show /account/closed. */
+  closed: boolean
   /** signIn keeps the tokens of a finished login step. */
   signIn: (t: Tokens) => Promise<void>
   /** resume signs in from the refresh cookie (after Google sign-in). */
@@ -40,6 +42,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [status, setStatus] = useState<Status>('connecting')
   const [gateway, setGateway] = useState<Gateway | null>(null)
+  const [closed, setClosed] = useState(false)
   const tokens = useRef<{ token: string; expires: number } | null>(null)
 
   const keep = (t: Tokens) => {
@@ -84,10 +87,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!me) return
     const g = new Gateway(token)
     const off = g.on('status', (m) => setStatus(m.status as Status))
+    // A closed account is signed out like a refused refresh. When the closure
+    // page already signed out locally this effect is gone and nothing shows.
+    const offClosed = g.on('account-closed', () => {
+      tokens.current = null
+      setClosed(true)
+      setMe(null)
+    })
     g.start()
     setGateway(g)
     return () => {
       off()
+      offClosed()
       g.stop()
       setGateway(null)
     }
@@ -99,9 +110,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       loading,
       gateway,
       status,
+      closed,
       reloadMe,
       token,
       signIn: async (t) => {
+        setClosed(false)
         keep(t)
         setMe(await identity.me(t.access_token))
       },
@@ -116,7 +129,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setMe(null)
       },
     }),
-    [me, loading, gateway, status, reloadMe, token],
+    [me, loading, gateway, status, closed, reloadMe, token],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

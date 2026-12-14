@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { command, errorCode } from '../lib/gateway'
 import { blockFailure, blocksQuery, unblockMsg, type BlockedPlayer } from '../lib/blocks'
 import { useGateway } from '../lib/session'
+import { DELETED_LABEL } from '../lib/deleted'
 
 // The players I blocked (sporting-rules.md §9, Q31): only I see this list.
 
@@ -35,7 +36,7 @@ export function Blocks() {
         <table><tbody>
           {list.map((b) => (
             <tr key={b.player_id}>
-              <td>@{b.handle}</td>
+              <td>{b.closed ? <span className="deleted-player">{DELETED_LABEL}</span> : `@${b.handle}`}</td>
               <td className="muted small">{b.blocked_at ? new Date(b.blocked_at).toLocaleDateString('ka-GE') : ''}</td>
               <td><button className="secondary" onClick={() => void unblock(b)}>განბლოკვა</button></td>
             </tr>

@@ -114,12 +114,8 @@ function Shell({ children, counts }: { children: ReactNode; counts: Counts }) {
             <NavLink to="/admin/incidents" className="ua-nav-item"><span>ინციდენტები</span></NavLink>
             <NavLink to="/admin/tournaments" className="ua-nav-item"><span>ტურნირები</span></NavLink>
             <div className="ua-nav-sep" />
-            <span className="ua-nav-item" aria-disabled="true" title="დღეს CLI-თ კეთდება">
-              <span>მომხმარებლები</span><span className="ua-badge ua-badge--info ua-badge--plain">მომავალი</span>
-            </span>
-            <span className="ua-nav-item" aria-disabled="true" title="დღეს CLI-თ კეთდება">
-              <span>აუდიტი</span><span className="ua-badge ua-badge--info ua-badge--plain">მომავალი</span>
-            </span>
+            <NavLink to="/admin/users" className="ua-nav-item"><span>მომხმარებლები</span></NavLink>
+            <NavLink to="/admin/audit" className="ua-nav-item"><span>აუდიტი</span></NavLink>
           </nav>
           <div className="ua-sidebar-foot">
             <span>დრო: Asia/Tbilisi</span>

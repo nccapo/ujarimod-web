@@ -5,8 +5,10 @@
 
 import { errorCode, type Gateway } from './gateway'
 import type { Freshness } from './freshness'
+import { UUID_RE } from './deleted'
 
-export type PlayerRef = { player_id: string; handle: string; display_name?: string }
+/** PlayerRef is a player on any Projections row; deleted: a closed account (empty handle, render "deleted player"). */
+export type PlayerRef = { player_id: string; handle: string; display_name?: string; deleted?: boolean }
 export type Rating = {
   pool: string
   status: string
@@ -50,7 +52,7 @@ export type Card = {
 export type GameRow = {
   game_id: string
   color: string
-  opponent?: { player_id?: string; handle?: string }
+  opponent?: { player_id?: string; handle?: string; deleted?: boolean }
   outcome: string
   /** GAME_RESULT_WHITE_WIN, … */
   result?: string
@@ -140,7 +142,7 @@ export type PlayerTournament = {
 }
 export type TournamentsPage = { tournaments: PlayerTournament[]; next_cursor?: string }
 
-export type HeadToHead = { record?: Card['record']; by_pool?: PoolRecord[]; last_game_at?: string }
+export type HeadToHead = { record?: Card['record']; by_pool?: PoolRecord[]; last_game_at?: string; player?: PlayerRef; opponent?: PlayerRef }
 export type RankingPage = { rows: RankingRow[]; next_cursor?: string; freshness?: Freshness }
 
 /** ReadError carries the owner's code (ERROR_CODE_NOT_FOUND, …). */
@@ -185,7 +187,8 @@ export function socketReader(gw: Gateway): Reader {
     return (r.payload ?? {}) as T
   }
   return {
-    card: (handle) => ask<CardPage>({ type: 'player.get', handle }),
+    // An account id (a deleted player's profile is reachable only by id) asks by player_id.
+    card: (handle) => ask<CardPage>(UUID_RE.test(handle) ? { type: 'player.get', player_id: handle.toLowerCase() } : { type: 'player.get', handle }),
     games: (card, cursor, limit = 20, filter = {}) =>
       ask<GamesPage>({ type: 'player.games', player_id: card.player.player_id, limit, ...(cursor ? { cursor } : {}), ...filter }).then((p) => ({ ...p, games: p.games ?? [] })),
     search: (prefix) => ask<{ players?: PlayerRef[] }>({ type: 'player.search', prefix }).then((p) => p.players ?? []),

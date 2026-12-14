@@ -76,7 +76,7 @@ export const cancelChallengerMsg = (t: Pick<Tournament, 'tournament_id' | 'versi
 export const blockEntrantMsg = (playerId: string, handle: string) => ({ type: 'tournament.block-entrant', player_id: playerId, handle })
 export const unblockEntrantMsg = (playerId: string) => ({ type: 'tournament.unblock-entrant', player_id: playerId })
 
-export type Block = { player_id: string; handle: string; blocked_at?: string }
+export type Block = { player_id: string; handle: string; blocked_at?: string; closed?: boolean; organizer_id?: string }
 export type MyChallengers = { tournaments?: Tournament[]; used_weeks?: string[] }
 
 const failures: Record<string, string> = {
