@@ -6,17 +6,23 @@ import { useSyncExternalStore } from 'react'
 // drawing and the default look. The board draws them through CSS
 // (lib/cg.ts pieceCss); other places use pieceUrl.
 
-export type PieceSet = 'cburnett' | 'fantasy'
+export type PieceSet = 'cburnett' | 'fantasy' | 'merida' | 'chessnut' | 'celtic' | 'spatial' | 'pixel'
 
 export const PIECES_KEY = 'ujr.pieces'
 
-export const pieceSets: { key: PieceSet; label: string }[] = [
-  { key: 'cburnett', label: 'კლასიკური' },
-  { key: 'fantasy', label: 'ფანტაზია' },
+/** pieceSets in menu order; credit names the set's author and license, shown with the choice. */
+export const pieceSets: { key: PieceSet; label: string; credit: string }[] = [
+  { key: 'cburnett', label: 'კლასიკური', credit: 'Colin M.L. Burnett (BSD)' },
+  { key: 'fantasy', label: 'ფანტაზია', credit: 'Maurizio Monge (MIT)' },
+  { key: 'merida', label: 'მერიდა', credit: 'Armando Hernandez Marroquin (GPLv2+)' },
+  { key: 'chessnut', label: 'ჩესნატი', credit: 'Alexis Luengas (Apache 2.0)' },
+  { key: 'celtic', label: 'კელტური', credit: 'Maurizio Monge (MIT)' },
+  { key: 'spatial', label: 'სივრცითი', credit: 'Maurizio Monge (MIT)' },
+  { key: 'pixel', label: 'პიქსელი', credit: 'therealqtpi (AGPLv3+)' },
 ]
 
-/** pieceCredit names each set's author and license, shown with the choice. */
-export const pieceCredit = 'ფიგურები: Colin M.L. Burnett (BSD), Maurizio Monge (MIT).'
+/** pieceCredit names every set's author and license (Legal page). */
+export const pieceCredit = `ფიგურები: ${[...new Set(pieceSets.map((s) => s.credit))].join(', ')}.`
 
 export const pieceCodes = ['wP', 'wN', 'wB', 'wR', 'wQ', 'wK', 'bP', 'bN', 'bB', 'bR', 'bQ', 'bK'] as const
 
@@ -28,7 +34,7 @@ export function pieceUrl(set: PieceSet, code: string): string | undefined {
 }
 
 export function readPieceSet(stored: string | null): PieceSet {
-  return stored === 'fantasy' ? 'fantasy' : 'cburnett'
+  return pieceSets.find((s) => s.key === stored)?.key ?? 'cburnett'
 }
 
 function storedPieceSet(): PieceSet {
