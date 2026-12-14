@@ -13,6 +13,7 @@ import { rating, useMyCard } from '../lib/useMyCard'
 import {
   IconBars,
   IconBell,
+  IconBlocked,
   IconBolt,
   IconBook,
   IconClipboard,
@@ -22,11 +23,15 @@ import {
   IconGear,
   IconHistory,
   IconKey,
+  IconLock,
   IconLogout,
   IconMedal,
+  IconPage,
   IconPeople,
+  IconPerson,
   IconPlay,
   IconPodium,
+  IconRising,
   IconScales,
   IconSearch,
   IconShield,
@@ -42,8 +47,8 @@ export function nav(me: Me | null): Item[] {
   const mine = me ? `/player/${me.handle}` : '/login'
   const other: Sub[] = [
     { label: 'თამაშის წესები', to: '/rules', icon: IconBook },
-    { label: 'კონფიდენციალურობა', to: '/privacy', icon: IconShield },
-    { label: 'მომსახურების პირობები', to: '/terms', icon: IconClipboard },
+    { label: 'კონფიდენციალურობა', to: '/privacy', icon: IconLock },
+    { label: 'მომსახურების პირობები', to: '/terms', icon: IconPage },
   ]
   if (!me)
     return [
@@ -96,7 +101,7 @@ export function nav(me: Me | null): Item[] {
         [
           { label: 'Chessing Ranking', to: '/ranking', icon: IconBars },
           { label: 'რეიტინგების ცხრილი', to: '/leaderboard', icon: IconPodium },
-          { label: 'ჩემი ქულები', to: `${mine}#ranking`, icon: IconHistory },
+          { label: 'ჩემი ქულები', to: `${mine}#ranking`, icon: IconRising },
         ],
       ],
     },
@@ -108,12 +113,12 @@ export function nav(me: Me | null): Item[] {
       match: (p) => p.startsWith('/player') || p === '/blocks' || p === '/verification',
       groups: [
         [
-          { label: 'მოთამაშის ძებნა', to: '/players', icon: IconSearch as IconComponent },
-          { label: 'ჩემი პროფილი', to: mine, icon: IconPeople },
+          { label: 'მოთამაშის ძებნა', to: '/players', icon: IconSearch },
+          { label: 'ჩემი პროფილი', to: mine, icon: IconPerson },
         ],
         [
           { label: 'ვერიფიკაცია', to: '/verification', icon: IconShield },
-          { label: 'დაბლოკილები', to: '/blocks', icon: IconScales },
+          { label: 'დაბლოკილები', to: '/blocks', icon: IconBlocked },
         ],
       ],
     },
@@ -199,7 +204,7 @@ export function Sidebar({ drawer, onClose }: { drawer: boolean; onClose: () => v
                 aria-expanded={it.groups ? open === it.key : undefined}
                 onClick={() => setOpen('')}
               >
-                <span className="sh-tile"><Icon size={20} /></span>
+                <span className="sh-tile"><Icon size={24} /></span>
                 <span className="sh-link-text">{it.label}</span>
               </NavLink>
               {it.groups && (
@@ -212,7 +217,7 @@ export function Sidebar({ drawer, onClose }: { drawer: boolean; onClose: () => v
                           const SIcon = s.icon
                           return (
                             <Link role="menuitem" key={s.to + s.label} to={s.to} className="sh-fly-link" onClick={() => setOpen('')}>
-                              <span className="sh-tile"><SIcon size={18} /></span>
+                              <span className="sh-tile"><SIcon size={22} /></span>
                               <span>{s.label}</span>
                             </Link>
                           )
