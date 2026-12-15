@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSession } from '../lib/session'
+import { type Columns } from '../lib/sort'
 import { verification, verificationError, type AdminReq, type Kind } from '../lib/verification'
 import { useCounts } from './AdminLayout'
 import { deadlineLabel, remainingMs, tone } from './model'
+import { SortNote, SortTh, useSort } from './Sort'
 import { Confirm, Empty, Field, Notice, PageHead, SkeletonRows, Tabs, TextArea, useOnline, when } from './ui'
 
 // Verification queue (sporting-rules.md §9, §11; bible admin-design-brief.md
@@ -15,6 +17,15 @@ const kinds: { key: Kind; label: string }[] = [
   { key: 'TITLE', label: 'FIDE ტიტული' },
 ]
 const MaxReason = 500
+/** QueueLimit is Identity's bound on the review queue (both kinds together). */
+const QueueLimit = 100
+
+type VCol = 'applicant' | 'submitted'
+// The queue is oldest first (the 48-hour deadline); the time left follows the submission time, so it has no sort of its own.
+const queueColumns: Columns<AdminReq, VCol> = {
+  applicant: { label: 'განმცხადებელი', kind: 'text', get: (r) => `${r.first_name} ${r.last_name}` },
+  submitted: { label: 'გაგზავნილია', kind: 'time', get: (r) => r.submitted_at },
+}
 
 export function Verifications() {
   const { token } = useSession()
@@ -41,6 +52,7 @@ export function Verifications() {
 
   const list = (all ?? []).filter((r) => r.kind === kind)
   const current = list.find((r) => r.request_id === open) ?? list[0]
+  const sorted = useSort(all && list, queueColumns, { key: 'submitted', dir: 'asc' })
 
   const decided = async (msg: string) => {
     setDone(msg)
@@ -66,10 +78,10 @@ export function Verifications() {
           <div className="ua-scroll">
             <table className="ua-table">
               <thead>
-                <tr><th scope="col">განმცხადებელი</th><th scope="col">გაგზავნილია</th><th scope="col">დარჩენილი დრო</th></tr>
+                <tr><SortTh s={sorted} k="applicant" /><SortTh s={sorted} k="submitted" /><th scope="col">დარჩენილი დრო</th></tr>
               </thead>
               <tbody>
-                {all === null ? <SkeletonRows cols={3} /> : list.map((r) => {
+                {sorted.rows === null ? <SkeletonRows cols={3} /> : sorted.rows.map((r) => {
                   const left = remainingMs(r.submitted_at, at)
                   const selected = current?.request_id === r.request_id
                   return (
@@ -87,6 +99,7 @@ export function Verifications() {
                 })}
               </tbody>
             </table>
+            <SortNote s={sorted} partial={(all?.length ?? 0) >= QueueLimit} />
           </div>
           {current && <Review key={current.request_id} r={current} onDone={decided} />}
         </div>

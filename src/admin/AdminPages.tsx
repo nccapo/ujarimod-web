@@ -5,10 +5,12 @@ import { command, errorCode, type Msg } from '../lib/gateway'
 import { gameStatusLabels, incidentActionLabels, summary, type ControlledGame, type IncidentGame } from '../lib/incident'
 import { categories } from '../lib/labels'
 import { useGateway } from '../lib/session'
-import { adminTournamentPath, failure, tabs, type ControlType, type Detail, type Tournament } from '../lib/tournament'
+import { type Columns } from '../lib/sort'
+import { adminTournamentPath, failure, statusLabels, tabs, type ControlType, type Detail, type Tournament } from '../lib/tournament'
 import { filterByKind, kindOf, kinds, ListLimit, mayBeIncomplete, type Kind } from '../lib/tournamentFilter'
 import { useCounts } from './AdminLayout'
 import { tournamentActions } from './model'
+import { SortNote, SortTh, useSort } from './Sort'
 import { ControlDialog, StatusBadge } from './TournamentActions'
 import { Confirm, Empty, Field, Notice, PageHead, SkeletonRows, Tabs, TextArea, useOnline, when } from './ui'
 
@@ -141,6 +143,18 @@ export function AdminIncidents() {
 }
 
 type ListTab = (typeof tabs)[number]['key']
+
+type TCol = 'name' | 'category' | 'status' | 'control' | 'start' | 'entries'
+// The list arrives newest start first (Tournament's order); the other columns sort the loaded rows.
+const listColumns: Columns<Tournament, TCol> = {
+  name: { label: 'სახელი', kind: 'text', get: (t) => t.name },
+  category: { label: 'კატეგორია', kind: 'text', get: (t) => (t.category && categories[t.category]) || '' },
+  status: { label: 'სტატუსი', kind: 'text', get: (t) => statusLabels[t.status] ?? t.status },
+  // Estimated game length (initial + 40 × increment), shortest first.
+  control: { label: 'კონტროლი', kind: 'number', first: 'asc', get: (t) => Number(t.time_control?.initial_ms ?? 0) + 40 * Number(t.time_control?.increment_ms ?? 0) },
+  start: { label: 'დაწყება', kind: 'time', get: (t) => t.starts_at },
+  entries: { label: 'მონაწილე', kind: 'number', get: (t) => t.accepted_entries ?? 0 },
+}
 const tabOf = (v: string | null): ListTab => tabs.find((t) => t.key === v)?.key ?? 'running'
 
 export function AdminTournaments() {
@@ -201,7 +215,7 @@ export function AdminTournaments() {
     return r && !errorCode(r) ? ((r.payload as Detail).tournament ?? null) : null
   }
 
-  const shown = list && filterByKind(list, kind)
+  const shown = useSort(list && filterByKind(list, kind), listColumns, { key: 'start', dir: 'desc' })
   return (
     <>
       <PageHead crumbs={['ტურნირები']} title="ტურნირები" lead="მთავარი ტურნირების შექმნა და მართვა. Challenger-ს ვერიფიცირებული ორგანიზატორი ქმნის."
@@ -222,17 +236,17 @@ export function AdminTournaments() {
         </Notice>
       )}
       {error ? <Notice tone="danger" title={error} /> : list?.length === 0 ? <Empty title="ამ ჩანართში ტურნირი არ არის" />
-        : shown?.length === 0 ? <Empty title={kind === 'challenger' ? 'ამ ჩანართში Challenger არ არის' : 'ამ ჩანართში მთავარი ტურნირი არ არის'}>{mayBeIncomplete(list!.length) ? 'ჩატვირთულ ტურნირებში — უფრო ძველები აქ არ ჩანს.' : undefined}</Empty> : (
+        : shown.rows?.length === 0 ? <Empty title={kind === 'challenger' ? 'ამ ჩანართში Challenger არ არის' : 'ამ ჩანართში მთავარი ტურნირი არ არის'}>{mayBeIncomplete(list!.length) ? 'ჩატვირთულ ტურნირებში — უფრო ძველები აქ არ ჩანს.' : undefined}</Empty> : (
         <div className="ua-scroll">
           <table className="ua-table" style={{ minWidth: 960 }}>
             <thead>
               <tr>
-                <th scope="col">სახელი</th><th scope="col">კატეგორია</th><th scope="col">სტატუსი</th><th scope="col">კონტროლი</th>
-                <th scope="col">ტური</th><th scope="col">დაწყება</th><th scope="col">მონაწილე</th><th scope="col"><span className="ua-visually-hidden">ქმედებები</span></th>
+                <SortTh s={shown} k="name" /><SortTh s={shown} k="category" /><SortTh s={shown} k="status" /><SortTh s={shown} k="control" />
+                <th scope="col">ტური</th><SortTh s={shown} k="start" /><SortTh s={shown} k="entries" /><th scope="col"><span className="ua-visually-hidden">ქმედებები</span></th>
               </tr>
             </thead>
             <tbody>
-              {shown === null ? <SkeletonRows cols={8} /> : shown.map((t) => {
+              {shown.rows === null ? <SkeletonRows cols={8} /> : shown.rows.map((t) => {
                 const can = tournamentActions(t.status)
                 return (
                   <tr key={t.tournament_id}>
@@ -260,6 +274,7 @@ export function AdminTournaments() {
           </table>
         </div>
       )}
+      <SortNote s={shown} partial={!!list && mayBeIncomplete(list.length)} />
       {act && (
         <ControlDialog t={act.t} type={act.type} reload={() => reloadOne(act.t.tournament_id)}
           onDone={(msg) => { setAct(null); setNote(msg); void read(); refresh() }} onClose={() => setAct(null)} />

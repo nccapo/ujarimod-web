@@ -17,8 +17,10 @@ import {
   type AuditFilter,
 } from '../lib/adminGateway'
 import { useGateway } from '../lib/session'
+import { type Columns } from '../lib/sort'
 import { Actor, actorText } from './people'
 import { useAccountRefs } from './refs'
+import { SortNote, SortTh, useSort } from './Sort'
 import { Empty, Field, Notice, PageHead, SkeletonRows, useOnline, when } from './ui'
 
 // Audit (bible: admin-design-brief.md §5 "Audit"): who did what, when, on
@@ -49,6 +51,15 @@ function Subject({ e, name }: { e: AuditEntry; name?: string }) {
   const label = <>{subjectLabels[e.subject_type] ?? e.subject_type} {name ? <strong>{name}</strong> : <span className="ua-mono ua-small">{e.subject_id.slice(0, 8)}</span>}</>
   return to ? <Link to={to} title={e.subject_id}>{label}</Link> : <span title={e.subject_id}>{label}</span>
 }
+
+type ACol = 'time' | 'service' | 'actor' | 'action'
+// The Gateway merges the services newest first, a page at a time; sorting covers the loaded pages.
+const auditColumns = (actor: (a: string) => string): Columns<AuditEntry, ACol> => ({
+  time: { label: 'დრო', kind: 'time', get: (e) => e.occurred_at },
+  service: { label: 'სერვისი', kind: 'text', get: (e) => serviceShort[e.service] ?? e.service },
+  actor: { label: 'ვინ', kind: 'text', get: (e) => actor(e.actor) },
+  action: { label: 'ქმედება', kind: 'text', get: (e) => actionLabel(e.action) },
+})
 
 export function Audit() {
   const gw = useGateway()
@@ -165,6 +176,7 @@ export function Audit() {
   actors.sort((a, b) => actorName(a).localeCompare(actorName(b)))
   const actions = [...new Set([...knownActions, ...(filter.action ? [filter.action] : [])])].sort()
   const filtered = !!(filter.actor || filter.action || filter.fromDay || filter.toDay)
+  const sorted = useSort(entries, auditColumns(actorName), { key: 'time', dir: 'desc' })
   const badRange = !!filter.fromDay && !!filter.toDay && filter.fromDay > filter.toDay
 
   return (
@@ -226,10 +238,10 @@ export function Audit() {
         <div className="ua-scroll">
           <table className="ua-table" style={{ minWidth: 1040 }}>
             <thead>
-              <tr><th scope="col">დრო</th><th scope="col">სერვისი</th><th scope="col">ვინ</th><th scope="col">ქმედება</th><th scope="col">ობიექტი</th><th scope="col">დეტალები</th></tr>
+              <tr><SortTh s={sorted} k="time" /><SortTh s={sorted} k="service" /><SortTh s={sorted} k="actor" /><SortTh s={sorted} k="action" /><th scope="col">ობიექტი</th><th scope="col">დეტალები</th></tr>
             </thead>
             <tbody>
-              {entries === null ? <SkeletonRows cols={6} rows={6} /> : entries.map((e) => (
+              {sorted.rows === null ? <SkeletonRows cols={6} rows={6} /> : sorted.rows.map((e) => (
                 <tr key={`${e.service}-${e.audit_id}`}>
                   <td className="ua-num">{when(e.occurred_at)}</td>
                   <td className="ua-small">{serviceShort[e.service] ?? e.service}</td>
@@ -243,6 +255,7 @@ export function Audit() {
           </table>
         </div>
       )}
+      <SortNote s={sorted} partial={!!cursor} />
       {cursor && entries && (
         <div className="ua-actions">
           <button type="button" className="ua-btn ua-btn--secondary" disabled={more || !online} onClick={() => void loadMore()}>

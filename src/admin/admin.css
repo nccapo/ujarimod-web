@@ -236,3 +236,12 @@
 .ua-root .ua-seg__btn:hover { color: var(--color-text); background: var(--color-surface-2); }
 .ua-root .ua-seg__btn.is-active { color: var(--color-bg); background: var(--color-text); }
 .ua-root .ua-seg__btn.is-active .ua-count { color: var(--color-text); background: var(--color-bg); }
+
+/* Sortable column headers (Sort.tsx) */
+.ua-root th[aria-sort] { color: var(--color-text); }
+.ua-root .ua-sort { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px; margin: 0 -4px; border: 0; border-radius: var(--radius-sm);
+  background: none; color: inherit; font: inherit; font-size: inherit; font-weight: inherit; text-align: left; cursor: pointer; }
+.ua-root .ua-sort:hover { background: var(--color-surface-2); color: var(--color-text); }
+.ua-sort__mark { font-size: 11px; opacity: .45; }
+.ua-sort.is-active .ua-sort__mark { opacity: 1; }
+.ua-sort-note:empty { display: none; }

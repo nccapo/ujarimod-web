@@ -5,6 +5,7 @@ import { isDeletedId, useHandles, whoOf } from '../lib/players'
 import { DELETED_LABEL } from '../lib/deleted'
 import { PlayerName } from '../components/PlayerName'
 import { useGateway, useSession } from '../lib/session'
+import { type Columns } from '../lib/sort'
 import {
   actionStatusLabels,
   auditLabels,
@@ -25,6 +26,7 @@ import {
 } from '../lib/fairplay'
 import { useCounts } from './AdminLayout'
 import { isParty } from './model'
+import { SortNote, SortTh, useSort } from './Sort'
 import { RemoveLiveDialog } from './TournamentActions'
 import { adminTournamentPath } from '../lib/tournament'
 import { Confirm, Empty, Notice, PageHead, SkeletonRows, Tabs, TextArea, useOnline, when } from './ui'
@@ -46,6 +48,17 @@ function Finding({ f }: { f?: string }) {
   return <span className={`ua-badge ${findingTone[f] ?? 'ua-badge--neutral'}`}>{findingLabels[f] ?? f}</span>
 }
 
+type CCol = 'opened' | 'kind' | 'accused' | 'reports' | 'finding'
+// Fair Play lists up to 100 cases, oldest first; sorting covers those.
+const caseColumns = (name: (id: string) => string): Columns<Case, CCol> => ({
+  opened: { label: 'გაიხსნა', kind: 'time', get: (c) => c.opened_at },
+  kind: { label: 'სახე', kind: 'text', get: (c) => caseKindLabels[c.kind] ?? c.kind },
+  accused: { label: 'ბრალდებული', kind: 'text', get: (c) => name(c.accused_id) },
+  reports: { label: 'საჩივრები', kind: 'number', get: (c) => c.report_count ?? 0 },
+  finding: { label: 'გადაწყვეტილება', kind: 'text', get: (c) => (c.decision?.finding ? findingLabels[c.decision.finding] ?? c.decision.finding : '') },
+})
+const CaseListLimit = 100
+
 export function FairPlayCases() {
   const gw = useGateway()
   const [filter, setFilter] = useState<'OPEN' | 'DECIDED'>('OPEN')
@@ -55,7 +68,7 @@ export function FairPlayCases() {
   const [done, setDone] = useState('')
 
   const read = useCallback(async () => {
-    const r = await gw.request({ type: 'fairplay.cases', statuses: [filter], limit: 100 }).catch(() => null)
+    const r = await gw.request({ type: 'fairplay.cases', statuses: [filter], limit: CaseListLimit }).catch(() => null)
     if (!r) return
     const c = errorCode(r)
     if (c) return setError(failure(c))
@@ -70,6 +83,7 @@ export function FairPlayCases() {
   }, [gw, read])
 
   const handles = useHandles(gw, (cases ?? []).map((c) => c.accused_id))
+  const sorted = useSort(cases, caseColumns((id) => (isDeletedId(id) ? DELETED_LABEL : handles.get(id) ?? id)), { key: 'opened', dir: 'asc' })
   return (
     <>
       <PageHead crumbs={['Fair Play']} title="Fair Play — საქმეები"
@@ -84,10 +98,10 @@ export function FairPlayCases() {
         <div className="ua-scroll">
           <table className="ua-table" style={{ minWidth: 760 }}>
             <thead>
-              <tr><th scope="col">გაიხსნა</th><th scope="col">სახე</th><th scope="col">ბრალდებული</th><th scope="col">საჩივრები</th><th scope="col">გადაწყვეტილება</th></tr>
+              <tr><SortTh s={sorted} k="opened" /><SortTh s={sorted} k="kind" /><SortTh s={sorted} k="accused" /><SortTh s={sorted} k="reports" /><SortTh s={sorted} k="finding" /></tr>
             </thead>
             <tbody>
-              {cases === null ? <SkeletonRows cols={5} /> : cases.map((c) => (
+              {sorted.rows === null ? <SkeletonRows cols={5} /> : sorted.rows.map((c) => (
                 <tr key={c.case_id}>
                   <td className="ua-num"><Link to={`/admin/fairplay/case/${c.case_id}`}>{when(c.opened_at)}</Link></td>
                   <td>{caseKindLabels[c.kind] ?? c.kind}</td>
@@ -100,6 +114,7 @@ export function FairPlayCases() {
           </table>
         </div>
       )}
+      <SortNote s={sorted} partial={(cases?.length ?? 0) >= CaseListLimit} />
       {remove && <RemoveLiveDialog onClose={() => setRemove(false)} onDone={(m) => { setRemove(false); setDone(m); void read() }} />}
     </>
   )
