@@ -21,7 +21,7 @@ The dev server proxies `/v1` to Identity, and `/ws` and `/public` (signed-out re
 
 **Playing alone:** `node scripts/sparring-bot.mjs --pool 3+2 [--casual] [--games 3] [--invite <code>]` creates a bot account (it reads its login code from Mailpit), joins that queue and plays random legal moves, preferring captures and checks. `--tournament <id>` registers the bot for that tournament instead and plays every game it is assigned until the tournament ends.
 
-**Trying tournaments:** grant a test account the admin role (`identity role grant <email> admin <reason>`, see the Identity README); it then sees a create form under Tournaments (category Open 100 / Masters / Grand Slam / Challenger; a series id such as `kalanda` for the main categories, whose next edition replaces the previous one's points). Tournament refuses a start sooner than `UJR_TOURNAMENT_MIN_LEAD_TIME` (20 minutes by default) and closes registration 15 minutes before it.
+**Trying tournaments:** grant a test account the admin role (`identity role grant <email> admin <reason>`, see the Identity README); it then sees a create form in the admin panel under Tournaments (category Open 100 / Masters / Grand Slam, never Challenger, which only an Organizer creates on `/organizer`, OPEN-T06 decided 2026-12-15; a series id such as `kalanda`, whose next edition replaces the previous one's points). Tournament refuses a start sooner than `UJR_TOURNAMENT_MIN_LEAD_TIME` (20 minutes by default) and closes registration 15 minutes before it.
 
 ```bash
 npm test           # unit tests (vitest)
