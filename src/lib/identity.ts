@@ -74,6 +74,18 @@ export function apiError(res: Pick<Response, 'status' | 'headers'>, body: Record
 const post = <T>(path: string, body?: unknown) =>
   call<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
 
+// Refreshes running at the same time share one request. Each one rotates the
+// refresh cookie, and Identity forgives only the token rotated last: two that
+// present an older one (a reload right after an aborted refresh) get one
+// success and one 401, and the 401 would sign the tab out.
+let refreshing: Promise<Tokens> | null = null
+function refresh(): Promise<Tokens> {
+  refreshing ??= post<Tokens>('/v1/session/refresh').finally(() => {
+    refreshing = null
+  })
+  return refreshing
+}
+
 export const identity = {
   loginOptions: () => call<LoginOptions>('/v1/login/options'),
   requestCode: (email: string) => post<{ status: string }>('/v1/login/email', { email }),
@@ -86,7 +98,7 @@ export const identity = {
   confirmTOTPSetup: (ticket: string, code: string) => post<LoginStep>('/v1/login/totp/setup/confirm', { ticket, code }),
   /** googleStartURL is a full-page navigation target, not a fetch. */
   googleStartURL: '/v1/login/google/start',
-  refresh: () => post<Tokens>('/v1/session/refresh'),
+  refresh,
   logout: () => post<void>('/v1/session/logout'),
   verifyEmail: (token: string) => post<void>('/v1/email/verify', { token }),
   me: (token: string) => call<Me>('/v1/me', {}, token),

@@ -28,6 +28,16 @@ npm test           # unit tests (vitest)
 npm run build      # typecheck + production bundle in dist/
 ```
 
+**Admin smoke test** (Playwright, `e2e/admin.smoke.ts`): signs an admin in with TOTP in a real browser and walks the admin panel — users (search, suspend/restore, admin role, TOTP enroll/reset, own-card lock), audit filters and CSV, Organizer verifications, Fair Play (decision, sanction revoke/restore, a version conflict, revision, live removal), tournaments (no Challenger for admins, undo disqualification, result correction, hold/resume/cancel with a conflict), incidents (pause/resume, two-step Friendly cancel) and an account closure rendered as a deleted player. It needs the isolated end-to-end stack from the Bible, never the dev stack (it makes accounts and grants admin roles):
+
+```bash
+UJR_PLATFORM_DIR=<folder with the service repos> ../ujarimod/dev/e2e/stack.sh up   # web :8188, Mailpit :8126, admin TOTP on
+npm run smoke      # starts its own Vite on :5180 against the stack; about a minute
+../ujarimod/dev/e2e/stack.sh down
+```
+
+It uses the installed Google Chrome (`UJR_SMOKE_BROWSER=chromium` after `npx playwright install chromium` for Playwright's own), headless unless `UJR_SMOKE_HEADED=1`. Other knobs: `UJR_SMOKE_PORT` (5180), `UJR_SMOKE_STACK` (http://localhost:8188), `UJR_SMOKE_MAILPIT` (http://127.0.0.1:8126), `UJR_SMOKE_PROJECT` (compose project `ujarimod-e2e`, whose Identity container runs the operator CLI), `UJR_ENGINE` (podman). The tests run in order and share one signed-in page, so run the whole file. A failure leaves a screenshot and a trace under `test-results/` (`npx playwright show-trace <trace.zip>`).
+
 CI (`.github/workflows/ci.yml`) runs `npm ci`, the typecheck, the tests and the build on every push and pull request to `main`.
 
 ## How it talks to the backend

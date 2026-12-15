@@ -166,13 +166,16 @@ export function AdminTournaments() {
   const read = useCallback(async () => {
     const statuses = tabs.find((t) => t.key === tab)!.statuses
     const r = await gw.request({ type: 'tournament.list', statuses, limit: 50 }).catch(() => null)
-    if (!r) return
+    if (!r) return null
     const c = errorCode(r)
-    if (c) setError(failure(c))
-    else {
-      setError('')
-      setList((r.payload as { tournaments?: Tournament[] } | undefined)?.tournaments ?? [])
+    if (c) {
+      setError(failure(c))
+      return null
     }
+    const fresh = (r.payload as { tournaments?: Tournament[] } | undefined)?.tournaments ?? []
+    setError('')
+    setList(fresh)
+    return fresh
   }, [gw, tab])
 
   useEffect(() => {
@@ -192,13 +195,17 @@ export function AdminTournaments() {
     setBusy(true)
     setActError('')
     const r = await command(gw, { type: act.type, tournament_id: act.t.tournament_id, expected_version: act.t.version, ...(needsReason ? { reason: reason.trim() } : {}) })
-    setBusy(false)
     const c = r ? errorCode(r) : ''
     if (!r || c) {
+      // A retry from the open dialog sends the version just read, not the
+      // one that was refused; the button waits for it.
+      const t = (await read())?.find((x) => x.tournament_id === act.t.tournament_id)
+      if (t) setAct((a) => (a && a.t.tournament_id === t.tournament_id ? { ...a, t } : a))
       setActError(r ? failure(c) : 'კავშირი შეწყდა — ვამოწმებთ ტურნირის მდგომარეობას.')
-      void read()
+      setBusy(false)
       return
     }
+    setBusy(false)
     setNote(`${act.t.name}: ${act.type === 'tournament.hold' ? 'შეჩერდა' : act.type === 'tournament.resume' ? 'გაგრძელდა' : 'გაუქმდა'}.`)
     setAct(null)
     void read()
