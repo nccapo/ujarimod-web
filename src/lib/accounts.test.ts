@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { actionLabel, actorKind, adminError, cardActions, chunk, closureError, confirmPhraseOK, reasonOK, searchKind } from './accounts'
+import { actionLabel, actorKind, adminError, cardActions, chunk, closureError, confirmPhraseOK, organizerSuspendError, reasonOK, searchKind } from './accounts'
 import { ApiError } from './identity'
 
 const ID = '3f2b1c4d-1111-4222-8333-444455556666'
@@ -28,7 +28,7 @@ describe('reason', () => {
 
 describe('card actions', () => {
   it('offers suspend, grant and enroll on a plain account', () => {
-    expect(cardActions(row, 'other')).toEqual({ locked: '', suspend: true, restore: false, grantAdmin: true, revokeAdmin: false, enrollTOTP: true, resetTOTP: false })
+    expect(cardActions(row, 'other')).toEqual({ locked: '', suspend: true, restore: false, grantAdmin: true, revokeAdmin: false, enrollTOTP: true, resetTOTP: false, suspendOrganizer: false })
   })
   it('offers restore, revoke and reset on a suspended admin with TOTP', () => {
     const a = cardActions({ ...row, access: 'RESTRICTED', roles: ['admin'], totp_enrolled: true }, 'other')
@@ -37,7 +37,17 @@ describe('card actions', () => {
   it('locks everything on the admin\'s own card', () => {
     const a = cardActions(row, ID)
     expect(a.locked).toBe('self')
-    expect([a.suspend, a.restore, a.grantAdmin, a.revokeAdmin, a.enrollTOTP, a.resetTOTP].some(Boolean)).toBe(false)
+    expect([a.suspend, a.restore, a.grantAdmin, a.revokeAdmin, a.enrollTOTP, a.resetTOTP, a.suspendOrganizer].some(Boolean)).toBe(false)
+  })
+  it('offers the Organizer suspension only while the account holds the role', () => {
+    const org = { ...row, roles: ['organizer'], totp_enrolled: true }
+    expect(cardActions(org, 'other').suspendOrganizer).toBe(true)
+    expect(cardActions({ ...org, roles: ['admin', 'organizer'] }, 'other').suspendOrganizer).toBe(true)
+    expect(cardActions({ ...org, roles: ['admin'] }, 'other').suspendOrganizer).toBe(false)
+    // An account suspension does not hide it: the role and the access are separate.
+    expect(cardActions({ ...org, access: 'RESTRICTED' }, 'other').suspendOrganizer).toBe(true)
+    expect(cardActions(org, ID)).toMatchObject({ locked: 'self', suspendOrganizer: false })
+    expect(cardActions({ ...org, closed: true }, 'other')).toMatchObject({ locked: 'closed', suspendOrganizer: false })
   })
   it('makes a closed account read-only', () => {
     expect(cardActions({ ...row, closed: true }, 'other').locked).toBe('closed')
@@ -70,6 +80,16 @@ describe('error messages', () => {
     expect(adminError(new ApiError(400, 'invalid_request', { q: 'x' }))).toContain('ძებნა')
     expect(adminError(new ApiError(502, 'weird'))).toContain('მიუწვდომელია')
     expect(adminError(new TypeError('fetch'))).toContain('კავშირი')
+  })
+  it('maps a refused Organizer suspension', () => {
+    expect(organizerSuspendError(new ApiError(404, 'not_organizer'))).toContain('აღარ არის ორგანიზატორი')
+    expect(organizerSuspendError(new ApiError(400, 'invalid_request', { reason: 'required' }))).toBe('მიზეზი სავალდებულოა.')
+    expect(organizerSuspendError(new ApiError(400, 'invalid_request', { reason: 'invalid' }))).toContain('500')
+    expect(organizerSuspendError(new ApiError(401, 'token_required'))).toContain('სესიის ვადა')
+    expect(organizerSuspendError(new ApiError(403, 'forbidden'))).toBe('ამის უფლება არ გაქვს.')
+    expect(organizerSuspendError(new ApiError(404, 'not_found'))).toBe('ანგარიში ვერ მოიძებნა.')
+    expect(organizerSuspendError(new ApiError(500, 'internal'))).toContain('მიუწვდომელია')
+    expect(organizerSuspendError(new TypeError('fetch'))).toContain('კავშირი')
   })
   it('links the live game or the tournament that blocks a closure', () => {
     const g = closureError(new ApiError(409, 'engaged_game', undefined, { error: 'engaged_game', game_id: 'g1' }))
