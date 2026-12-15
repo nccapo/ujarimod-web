@@ -49,6 +49,7 @@ export const SearchLimit = 20
 /** LookupMax is how many ids one ?ids= lookup takes. */
 export const LookupMax = 100
 export const AdminRole = 'admin'
+export const OrganizerRole = 'organizer'
 
 const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) })
 const seg = encodeURIComponent
@@ -69,6 +70,9 @@ export const accounts = {
   /** enrollTOTP returns the new secret once; it is shown and never stored. */
   enrollTOTP: (t: string, id: string, reason: string) => bearerCall<TOTPSecret>(t, `/v1/admin/accounts/${seg(id)}/totp/enroll`, { ...post({ reason }), cache: 'no-store' }),
   resetTOTP: (t: string, id: string, reason: string) => bearerCall<{ changed: boolean }>(t, `/v1/admin/accounts/${seg(id)}/totp/reset`, post({ reason })),
+  /** suspendOrganizer removes the organizer role (Q12; identity-profile.md §10); 204 on success. */
+  suspendOrganizer: (t: string, id: string, reason: string) =>
+    bearerCall<void>(t, `/v1/admin/organizers/${seg(id)}/suspend`, post({ reason })),
 }
 
 export const closure = {
@@ -106,6 +110,8 @@ export type CardActions = {
   revokeAdmin: boolean
   enrollTOTP: boolean
   resetTOTP: boolean
+  /** Suspend Organizer status: only while the account holds the organizer role. */
+  suspendOrganizer: boolean
 }
 
 /** cardActions says which buttons the user card offers; Identity still decides (self_forbidden, account_closed). */
@@ -121,6 +127,7 @@ export function cardActions(card: Pick<AccountRow, 'account_id' | 'access' | 'ro
     revokeAdmin: on && admin,
     enrollTOTP: on && !card.totp_enrolled,
     resetTOTP: on && card.totp_enrolled,
+    suspendOrganizer: on && card.roles.includes(OrganizerRole),
   }
 }
 
@@ -227,6 +234,22 @@ export function adminError(e: unknown): string {
     return adminErrors[e.code] ?? (e.status >= 500 ? 'Identity დროებით მიუწვდომელია — სცადე თავიდან.' : `შეცდომა: ${e.code}`)
   }
   return 'კავშირი ვერ დამყარდა — სცადე თავიდან.'
+}
+
+/**
+ * organizerSuspendError explains a refused Organizer suspension. Identity
+ * answers through its verification error map: 404 not_organizer when the
+ * role is already gone (another admin was first, or the account was closed),
+ * 400 invalid_request with fields.reason; the rest are the admin codes.
+ */
+export function organizerSuspendError(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.code === 'not_organizer') return 'ანგარიში უკვე აღარ არის ორგანიზატორი — ბარათი განახლდა.'
+    if (e.code === 'invalid_request' && e.fields?.reason)
+      return e.fields.reason === 'required' ? 'მიზეზი სავალდებულოა.' : 'მიზეზი 500 სიმბოლოზე გრძელია.'
+    if (e.code === 'token_required') return adminErrors.token_invalid
+  }
+  return adminError(e)
 }
 
 export type ClosureFailure = {

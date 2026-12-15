@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { TotpQR } from '../components/TotpQR'
 import {
@@ -10,6 +10,8 @@ import {
   cardActions,
   MaxReason,
   organizerLabels,
+  organizerSuspendError,
+  OrganizerRole,
   reasonOK,
   roleLabels,
   searchKind,
@@ -163,7 +165,7 @@ export function Users() {
   )
 }
 
-type ActKind = 'suspend' | 'restore' | 'grant' | 'revoke' | 'enroll' | 'reset'
+type ActKind = 'suspend' | 'restore' | 'grant' | 'revoke' | 'enroll' | 'reset' | 'organizer'
 
 const acts: Record<ActKind, { title: string; label: string; tone: 'danger' | 'primary'; body: ReactNode }> = {
   suspend: {
@@ -196,6 +198,15 @@ const acts: Record<ActKind, { title: string; label: string; tone: 'danger' | 'pr
     title: 'TOTP-ის გაუქმება', label: 'TOTP-ის გაუქმება', tone: 'danger',
     body: <p className="ua-small">ძველი გასაღები აღარ იმუშავებს. თუ მომხმარებელს როლი აქვს, შემდეგ შესვლაზე ახალი TOTP-ის დაყენებას მოსთხოვს.</p>,
   },
+  // identity-profile.md §10, Q12: administration may suspend Organizer status; awarded points remain.
+  organizer: {
+    title: 'ორგანიზატორის სტატუსის შეჩერება', label: 'ორგანიზატორის სტატუსის შეჩერება', tone: 'danger',
+    body: <>
+      <p className="ua-small"><strong>ორგანიზატორის როლი ჩამოერთმევა:</strong> ვეღარ შექმნის და ვეღარ გააუქმებს Challenger-ს და ვეღარ დაბლოკავს მოთამაშეებს.</p>
+      <p className="ua-small">მინიჭებული ქულები რჩება. უკვე შექმნილი Challenger-ები არ უქმდება. ანგარიში და TOTP ხელუხლებელია.</p>
+      <p className="ua-muted ua-small">უკვე გაცემული წვდომის ტოკენი როლს მისი ვადის ამოწურვამდე (რამდენიმე წუთი) ინარჩუნებს. სტატუსის დასაბრუნებლად მომხმარებელი ხელახლა მოითხოვს მას — ლოდინის გარეშე — და განაცხადს ადმინი განიხილავს.</p>
+    </>,
+  },
 }
 
 export function UserCard() {
@@ -210,15 +221,19 @@ export function UserCard() {
   const [actError, setActError] = useState('')
   const [note, setNote] = useState<{ tone: 'success' | 'warning'; text: string } | null>(null)
   const [secret, setSecret] = useState<TOTPSecret | null>(null)
+  // Only the newest card read lands: a re-read after an action may race the first one.
+  const seq = useRef(0)
 
   const load = useCallback(async () => {
+    const n = ++seq.current
     setError('')
     try {
       const c = await accounts.card(await token(), accountId)
+      if (n !== seq.current) return
       rememberRefs([c])
       setCard(c)
     } catch (e) {
-      setError(adminError(e))
+      if (n === seq.current) setError(adminError(e))
     }
   }, [accountId, token])
   useEffect(() => {
@@ -289,12 +304,17 @@ export function UserCard() {
           text = x.changed ? `${subject}: TOTP გაუქმდა.` : `${subject}: TOTP არ ჰქონდა.`
           break
         }
+        case 'organizer': {
+          await accounts.suspendOrganizer(t, card.account_id, r)
+          text = `${subject}: ორგანიზატორის სტატუსი შეჩერდა; როლი ჩამოერთვა. მინიჭებული ქულები რჩება.`
+          break
+        }
       }
       setNote({ tone, text })
       setAct('')
       void load()
     } catch (e) {
-      setActError(adminError(e))
+      setActError(act === 'organizer' ? organizerSuspendError(e) : adminError(e))
       void load()
     } finally {
       setBusy(false)
@@ -356,6 +376,8 @@ export function UserCard() {
         </div>
       )}
 
+      {!card.closed && <OrganizerPanel card={card} locked={can.locked} button={btn('organizer', card.roles.includes(OrganizerRole), 'ua-btn--danger')} />}
+
       <Sanctions playerId={card.account_id} />
       <Blocks playerId={card.account_id} />
 
@@ -388,6 +410,31 @@ export function UserCard() {
         </Confirm>
       )}
     </>
+  )
+}
+
+/**
+ * OrganizerPanel is the card's Organizer block: the status, and the
+ * suspension while the account holds the role. There is no way back from
+ * the card: a suspended Organizer applies again (no waiting period) and an
+ * admin approves in Verifications (identity-profile.md §10).
+ */
+function OrganizerPanel({ card, locked, button }: { card: AccountCard; locked: '' | 'self' | 'closed'; button: ReactNode }) {
+  const organizer = card.roles.includes(OrganizerRole)
+  const status = organizerLabels[card.organizer_status] ?? card.organizer_status
+  let text: ReactNode
+  if (organizer) text = 'ორგანიზატორია: ქმნის Challenger ტურნირებს და მართავს მათ მონაწილეებს. შეჩერება როლს ჩამოართმევს; მინიჭებული ქულები რჩება.'
+  else if (card.organizer_status === 'SUSPENDED') text = <>სტატუსი შეჩერებულია. დასაბრუნებლად მომხმარებელი ხელახლა მოითხოვს მას ვერიფიკაციის გვერდზე (ლოდინის გარეშე), ხოლო ადმინი განაცხადს <Link to="/admin/verifications">ვერიფიკაციებში</Link> დაადასტურებს.</>
+  else if (card.organizer_status === 'PENDING') text = <>განაცხადი განხილვაშია — <Link to="/admin/verifications">ვერიფიკაციები</Link>.</>
+  else if (card.organizer_status === 'REJECTED') text = 'განაცხადი უარყოფილია; ხელახლა მოთხოვნა უარიდან ერთი თვის შემდეგ შეუძლია.'
+  else return null
+  return (
+    <section className="ua-panel" aria-labelledby="u-organizer">
+      <h2 id="u-organizer">ორგანიზატორის სტატუსი <span className={`ua-badge ua-badge--${organizer ? 'info' : card.organizer_status === 'SUSPENDED' ? 'warning' : 'neutral'}`}>{status}</span></h2>
+      <p className="ua-muted ua-small">{text}</p>
+      {organizer && <div className="ua-actions">{button}</div>}
+      {organizer && locked === 'self' && <p className="ua-hint">საკუთარ ანგარიშზე გამორთულია.</p>}
+    </section>
   )
 }
 

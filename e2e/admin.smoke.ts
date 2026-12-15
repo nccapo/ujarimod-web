@@ -190,6 +190,57 @@ test('verifications: approve and reject Organizer applications', async () => {
   expect(JSON.stringify(me)).toMatch(/APPROVED|organizer/i)
 })
 
+/** organizer makes an Organizer: the account applies and `ops` approves over the API. */
+async function organizer(label: string): Promise<Account> {
+  const a = await new Account(label).signup()
+  // ops signed in at the start of the file; its access token lasts 10 minutes.
+  ops.token = (await ops.api<{ access_token: string }>('/v1/session/refresh')).access_token
+  const req = await a.api('/v1/verifications/organizer', { auth: true, body: { first_name: 'Org', last_name: `Smoke${RUN}`, phone: '+995555123456', email: a.email } })
+  const queue = await ops.api<{ requests: { request_id: string; version: number }[] }>('/v1/admin/verifications?status=SUBMITTED&kind=ORGANIZER', { method: 'GET', auth: true })
+  const v = queue.requests.find((r) => r.request_id === req.request_id)!
+  await ops.api(`/v1/admin/verifications/${v.request_id}/decision`, { auth: true, body: { decision: 'APPROVE', reason: '', expected_version: v.version } })
+  return a
+}
+
+const card = (who: Account) => ops.api<{ roles: string[]; organizer_status: string; audit: { action: string; detail: { reason?: string } }[] }>(
+  `/v1/admin/accounts/${who.id}`, { method: 'GET', auth: true })
+
+test('users: suspend Organizer status from the card; a stale dialog is refused', async () => {
+  const org = await organizer('org')
+  await page.goto(`/admin/users/${org.id}`)
+  await expect(page.getByRole('heading', { name: org.handle, level: 1 })).toBeVisible()
+  const panel = page.getByRole('region', { name: /ორგანიზატორის სტატუსი/ })
+  await expect(panel.getByText('ორგანიზატორი', { exact: true })).toBeVisible()
+  await panel.getByRole('button', { name: 'ორგანიზატორის სტატუსის შეჩერება' }).click()
+  await expect(dialog().getByText('მინიჭებული ქულები რჩება.', { exact: false })).toBeVisible()
+  await expect(dialog().getByRole('button', { name: 'ორგანიზატორის სტატუსის შეჩერება' })).toBeDisabled()
+  await reason(`smoke ${RUN}: organizer suspended`)
+  await page.screenshot({ path: 'test-results/organizer-suspend-dialog.png' })
+  await dialog().getByRole('button', { name: 'ორგანიზატორის სტატუსის შეჩერება' }).click()
+  await expect(page.getByText(`@${org.handle}: ორგანიზატორის სტატუსი შეჩერდა`)).toBeVisible()
+  // The card is re-read: the role is gone, the status is suspended, the button is gone, the audit has the row.
+  await expect(panel.getByText('შეჩერებულია', { exact: true })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'ორგანიზატორის სტატუსის შეჩერება' })).toHaveCount(0)
+  const row = page.getByRole('row').filter({ hasText: 'ორგანიზატორის შეჩერება' })
+  await expect(row.getByRole('cell', { name: `smoke ${RUN}: organizer suspended` })).toBeVisible()
+  await page.screenshot({ path: 'test-results/organizer-suspended-card.png', fullPage: true })
+  const after = await card(org)
+  expect(after.roles).not.toContain('organizer')
+  expect(after.organizer_status).toBe('SUSPENDED')
+  expect(after.audit.some((x) => x.action === 'organizer-suspended' && x.detail.reason === `smoke ${RUN}: organizer suspended`)).toBe(true)
+
+  // Another admin suspends while this dialog is open: Identity answers not_organizer and the card is re-read.
+  const late = await organizer('orglate')
+  await page.goto(`/admin/users/${late.id}`)
+  await page.getByRole('button', { name: 'ორგანიზატორის სტატუსის შეჩერება' }).click()
+  await reason(`smoke ${RUN}: too late`)
+  await ops.api(`/v1/admin/organizers/${late.id}/suspend`, { auth: true, body: { reason: `smoke ${RUN}: first` } })
+  await dialog().getByRole('button', { name: 'ორგანიზატორის სტატუსის შეჩერება' }).click()
+  await expect(dialog().getByText('ანგარიში უკვე აღარ არის ორგანიზატორი')).toBeVisible()
+  await dialog().getByRole('button', { name: 'უკან დაბრუნება' }).click()
+  await expect(page.getByRole('region', { name: /ორგანიზატორის სტატუსი/ }).getByText('შეჩერებულია', { exact: true })).toBeVisible()
+})
+
 test('fair play: decide, revoke and restore a sanction, version conflict, revise', async () => {
   const [a, b] = [await player('fa'), await player('fb')]
   const { gameId, white, black } = await finishedFriendly(a, b)
