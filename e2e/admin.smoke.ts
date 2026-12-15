@@ -9,8 +9,10 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   Account,
   admin,
+  BLITZ,
   finishedFriendly,
   freshTOTP,
+  identityCLI,
   liveFriendly,
   mailCode,
   markMailSeen,
@@ -273,6 +275,73 @@ test('users: an admin who is also an Organizer cannot suspend their own Organize
   expect(after.roles).toEqual(expect.arrayContaining(['admin', 'organizer']))
   expect(after.organizer_status).toBe('ACTIVE')
   expect(after.audit.some((x) => x.action === 'organizer-suspended')).toBe(false)
+})
+
+test('tournaments: the Challenger filter, kept in the URL; a full tab says it may be incomplete', async () => {
+  // An Organizer's Challenger and an admin's Open 100 in the same tab.
+  const org = await organizer('chal')
+  // The approved role needs a new login (roles_pending until then), and an
+  // Organizer signs in with TOTP: the operator enrolls it, as for an admin.
+  org.totpSecret = /secret: (\S+)/.exec(identityCLI('totp', 'enroll', org.handle, '--reason', 'admin smoke test'))![1]
+  await org.totpLogin()
+  await org.connect()
+  const startsAt = new Date(Date.now() + 4 * 3600_000).toISOString()
+  const chName = `Smoke Ch ${RUN}`
+  const ch = await org.command({ type: 'tournament.create-challenger', name: chName, pool: BLITZ, rounds: 3, starts_at: startsAt })
+  expect(ch.ok, JSON.stringify(ch)).toBe(true)
+  org.close()
+  const mainName = `Smoke Main ${RUN}`
+  const main = await ops.command({ type: 'tournament.create', name: mainName, pool: BLITZ, rounds: 3, starts_at: startsAt, category: 'OPEN_100', series_id: `smoke-main-${RUN}` })
+  expect(main.ok, JSON.stringify(main)).toBe(true)
+
+  await page.goto('/admin/tournaments?tab=open')
+  const filter = page.getByRole('group', { name: 'ტურნირის სახე' })
+  const rows = page.getByRole('row')
+  await expect(rows.filter({ hasText: chName })).toBeVisible()
+  await expect(rows.filter({ hasText: mainName })).toBeVisible()
+  await expect(filter.getByRole('button', { name: /^ყველა/ })).toHaveAttribute('aria-pressed', 'true')
+
+  await filter.getByRole('button', { name: /^Challenger/ }).click()
+  await expect(page).toHaveURL(/[?&]kind=challenger/)
+  await expect(filter.getByRole('button', { name: /^Challenger/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(rows.filter({ hasText: chName })).toBeVisible()
+  await expect(rows.filter({ hasText: mainName })).toHaveCount(0)
+  await expect(page.getByText(/ნაჩვენებია ამ ჩანართის \d+ უახლესი/)).toHaveCount(0)
+  await page.screenshot({ path: 'test-results/tournaments-challenger-filter.png', fullPage: true })
+
+  // The filter stays when the tab changes, and a link with ?kind= opens it.
+  await page.getByRole('tab', { name: 'მიმდინარე' }).click()
+  await expect(page).toHaveURL(/[?&]kind=challenger/)
+  await page.goto('/admin/tournaments?tab=open&kind=main')
+  await expect(filter.getByRole('button', { name: /^მთავარი ტურნირები/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(rows.filter({ hasText: mainName })).toBeVisible()
+  await expect(rows.filter({ hasText: chName })).toHaveCount(0)
+  await filter.getByRole('button', { name: /^ყველა/ }).click()
+  await expect(page).not.toHaveURL(/kind=/)
+  await expect(rows.filter({ hasText: chName })).toBeVisible()
+
+  // A tab that returns the server's 50 says older tournaments may be missing.
+  // The stack has fewer, so the socket reply is padded to 50 rows here.
+  let pad = true
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    const server = ws.connectToServer()
+    server.onMessage((m) => {
+      if (!pad || typeof m !== 'string') return ws.send(m)
+      const msg = JSON.parse(m)
+      const list = msg.payload?.tournaments
+      if (!Array.isArray(list) || list.length === 0 || list.length >= 50) return ws.send(m)
+      const extra = Array.from({ length: 50 - list.length }, (_, i) => ({ ...list[list.length - 1], tournament_id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, name: `Padding ${i}`, category: 'TOURNAMENT_CATEGORY_OPEN_100', organizer_id: '' }))
+      ws.send(JSON.stringify({ ...msg, payload: { ...msg.payload, tournaments: [...list, ...extra] } }))
+    })
+  })
+  await page.goto('/admin/tournaments?tab=open&kind=challenger')
+  await expect(page.getByText('ნაჩვენებია ამ ჩანართის 50 უახლესი ტურნირი')).toBeVisible()
+  await expect(rows.filter({ hasText: chName })).toBeVisible()
+  await expect(rows.filter({ hasText: 'Padding 0' })).toHaveCount(0)
+  await page.screenshot({ path: 'test-results/tournaments-challenger-incomplete.png', fullPage: true })
+  pad = false
+  await page.goto('/admin/tournaments?tab=open')
+  await expect(page.getByText(/ნაჩვენებია ამ ჩანართის \d+ უახლესი/)).toHaveCount(0)
 })
 
 test('fair play: decide, revoke and restore a sanction, version conflict, revise', async () => {
