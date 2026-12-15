@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { command, errorCode, type Gateway } from '../lib/gateway'
 import { poolLabel } from '../lib/chess'
@@ -8,11 +8,10 @@ import { DELETED_LABEL } from '../lib/deleted'
 import { useGateway, useSession } from '../lib/session'
 import {
   actions,
-  correctable,
+  adminTournamentPath,
+  byPairingNumber,
   engineLabel,
-  reinstatable,
-  resultChoices,
-  type CorrectedResult,
+  failure,
   place,
   playable,
   points,
@@ -22,40 +21,12 @@ import {
   statusLabels,
   tabs,
   type Assignment,
-  type Entry,
-  type Pairing,
-  type Round,
-  type Standings,
+  type Detail,
   type Tournament,
 } from '../lib/tournament'
 import { holdText } from '../lib/incident'
+import { useTournament } from '../lib/useTournament'
 
-type Detail = { tournament?: Tournament; rounds?: Round[]; entries?: Entry[]; my_entry?: Entry }
-
-const failures: Record<string, string> = {
-  ERROR_CODE_REGISTRATION_CLOSED: 'რეგისტრაცია უკვე დახურულია.',
-  ERROR_CODE_NOT_REGISTERED: 'ამ ტურნირზე დარეგისტრირებული არ ხარ.',
-  ERROR_CODE_INVALID_STATE: 'ტურნირის ახლანდელ მდგომარეობაში ეს ვერ მოხერხდება.',
-  ERROR_CODE_PLAYER_RESTRICTED: 'Fair Play-ის გადაწყვეტილებით ტურნირებში მონაწილეობა შეზღუდული გაქვს.',
-  ERROR_CODE_FORBIDDEN: 'ამის უფლება არ გაქვს.',
-  ERROR_CODE_FULL: 'ყველა ადგილი დაკავებულია.',
-  // Neutral on purpose: a player blocked by the Organizer is not told (Q31).
-  ERROR_CODE_ENTRY_REFUSED: 'ამ ტურნირზე რეგისტრაცია შეუძლებელია.',
-  FORBIDDEN: 'ამის უფლება არ გაქვს.',
-  ERROR_CODE_INVALID_ARGUMENT: 'მონაცემები არასწორია (დრო, ტურები, კონტროლი, კატეგორია ან სერია).',
-  ERROR_CODE_NOT_FOUND: 'ტურნირი ვერ მოიძებნა.',
-  ERROR_CODE_DEPENDENCY_UNAVAILABLE: 'ტურნირები დროებით მიუწვდომელია, სცადე მოგვიანებით.',
-  DEPENDENCY_UNAVAILABLE: 'ტურნირები დროებით მიუწვდომელია, სცადე მოგვიანებით.',
-  ERROR_CODE_OVERLOADED: 'სერვერი გადატვირთულია, სცადე მოგვიანებით.',
-  ERROR_CODE_VERSION_CONFLICT: 'ტურნირი ამასობაში შეიცვალა — ნაჩვენებია ახალი მდგომარეობა, სცადე თავიდან.',
-  VERSION_CONFLICT: 'ტურნირი ამასობაში შეიცვალა — ნაჩვენებია ახალი მდგომარეობა, შეამოწმე და სცადე თავიდან.',
-  INVALID_STATE: 'ტურნირის ან წყვილის ახლანდელ მდგომარეობაში ეს ვერ მოხერხდება.',
-  NOT_REGISTERED: 'ეს მოთამაშე ტურნირის შემადგენლობაში არ არის.',
-  NOT_FOUND: 'ტურნირი ან წყვილი ვერ მოიძებნა.',
-  INVALID_ARGUMENT: 'მონაცემები არასწორია — მიზეზი სავალდებულოა (მაქს. 500 სიმბოლო).',
-  OVERLOADED: 'სერვერი გადატვირთულია, სცადე მოგვიანებით.',
-}
-export const failure = (c: string) => failures[c] ?? `შეცდომა: ${c}`
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('ka-GE', { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 const control = (t: Tournament) => poolLabel(t.time_control?.initial_ms ?? 0, t.time_control?.increment_ms ?? 0)
 
@@ -176,48 +147,12 @@ export function TournamentPage() {
   const { id = '' } = useParams()
   const gw = useGateway()
   const { me } = useSession()
-  const [detail, setDetail] = useState<Detail | null>(null)
-  const [standings, setStandings] = useState<Standings | null>(null)
-  const [round, setRound] = useState(0) // 0: the current round
-  const [pairings, setPairings] = useState<{ round?: Round; pairings?: Pairing[] } | null>(null)
+  const { detail, standings, pairings, setRound, error: readError, reload: load } = useTournament(gw, id)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const mine = useAssignments(gw).filter((a) => a.tournament_id === id)
   const admin = !!me?.roles?.includes('admin')
-  const [fix, setFix] = useState<Fix | null>(null)
-
-  const load = useCallback(async () => {
-    const r = await gw.request({ type: 'tournament.get', tournament_id: id }).catch(() => null)
-    if (!r) return
-    const c = errorCode(r)
-    if (c) return setError(failure(c))
-    const d = r.payload as Detail
-    setDetail(d)
-    if (!d.tournament?.current_round) return
-    const [s, p] = await Promise.all([
-      gw.request({ type: 'tournament.standings', tournament_id: id }).catch(() => null),
-      gw.request({ type: 'tournament.pairings', tournament_id: id, ...(round ? { round } : {}) }).catch(() => null),
-    ])
-    if (s && !errorCode(s)) setStandings((s.payload as { standings?: Standings }).standings ?? null)
-    if (p && !errorCode(p)) setPairings(p.payload as { round?: Round; pairings?: Pairing[] })
-  }, [gw, id, round])
-
-  // Re-read on reconnect, on an assignment hint, and every few seconds while
-  // the tournament can still change: other boards' results are not pushed.
-  const status = detail?.tournament?.status ?? ''
-  useEffect(() => {
-    void load()
-    const offReady = gw.on('ready', () => void load())
-    const offPush = gw.on('tournament.assignments', () => void load())
-    const live = ['TOURNAMENT_STATUS_REGISTRATION_OPEN', 'TOURNAMENT_STATUS_REGISTRATION_CLOSED', 'TOURNAMENT_STATUS_RUNNING', 'TOURNAMENT_STATUS_ON_HOLD', ''].includes(status)
-    const t = live ? setInterval(() => void load(), 10_000) : undefined
-    return () => {
-      offReady()
-      offPush()
-      clearInterval(t)
-    }
-  }, [gw, load, status])
 
   const ids = [
     detail?.tournament?.organizer_id ?? '',
@@ -247,11 +182,11 @@ export function TournamentPage() {
     void load()
   }
 
-  if (error && !detail) return <p className="error">{error}</p>
+  if (readError && !detail) return <p className="error">{readError}</p>
   const t = detail?.tournament
   if (!t) return <p className="muted">იტვირთება…</p>
   const can = actions(t, detail.my_entry)
-  const entries = [...(detail.entries ?? [])].sort((a, b) => (a.pairing_number || 1e9) - (b.pairing_number || 1e9))
+  const entries = byPairingNumber(detail.entries)
   const rounds = detail.rounds ?? []
   const shown = pairings?.round?.number ?? t.current_round ?? 0
 
@@ -271,8 +206,8 @@ export function TournamentPage() {
       </div>
 
       {holdText(t) && <div className="banner paused-banner" role="status">{holdText(t)} მიმდინარე პარტიები შეჩერებულია და გაგრძელდება იმავე პოზიციით და დროით.</div>}
-      {admin && <TournamentAdmin t={t} reload={load} />}
-      {fix && <AdminFix t={t} fix={fix} who={who} onClose={() => setFix(null)} onDone={(msg) => { setFix(null); setNotice(msg); void load() }} reload={load} />}
+      {/* The admin's actions live in the panel only (admin-design-brief.md §5). */}
+      {admin && <p className="muted small"><Link to={adminTournamentPath(t.tournament_id)}>ადმინისტრირება ადმინ პანელში →</Link></p>}
 
       {mine.filter((a) => a.color === 'BYE').map((a) => (
         <p key={a.pairing_id} className="notice">ტური {a.round}: ამ ტურში თავისუფალი ხარ (1 ქულა).</p>
@@ -318,12 +253,9 @@ export function TournamentPage() {
                     <td>
                       <b>{score(p.result) || (p.game_id ? 'მიმდინარეობს' : '…')}</b>
                       {p.corrected && (
-                        <span className="corrected-mark" title={admin && p.correction_reason ? `მიზეზი: ${p.correction_reason}` : undefined}>
+                        <span className="corrected-mark">
                           · შესწორებული{p.original_result ? ` (თავდაპირველად ${score(p.original_result) || '—'})` : ''}
                         </span>
-                      )}
-                      {admin && correctable(t, p) && (
-                        <button className="secondary inline-admin" onClick={() => setFix({ kind: 'result', pairing: p })}>შედეგის შესწორება</button>
                       )}
                     </td>
                     <td>{p.black_player_id ? who(p.black_player_id) : <span className="muted">—</span>}</td>
@@ -370,154 +302,10 @@ export function TournamentPage() {
               {who(e.player_id)}
               {e.status === 'ENTRY_STATUS_WITHDRAWN' && <span className="muted small"> · დატოვა</span>}
               {e.status === 'ENTRY_STATUS_DISQUALIFIED' && <span className="error small"> · დისკვალიფიცირებული</span>}
-              {admin && reinstatable(t, e) && (
-                <button className="secondary inline-admin" onClick={() => setFix({ kind: 'reinstate', playerId: e.player_id })}>დისკვალიფიკაციის გაუქმება</button>
-              )}
             </li>
           ))}
         </ol>
       )}
     </div>
-  )
-}
-
-type Fix = { kind: 'reinstate'; playerId: string } | { kind: 'result'; pairing: Pairing }
-
-const choiceLabels: Record<CorrectedResult, string> = { WHITE_WIN: '1–0 · თეთრებმა მოიგეს', BLACK_WIN: '0–1 · შავებმა მოიგეს', DRAW: '½–½ · ფრე' }
-
-/**
- * AdminFix is the admin's dialog for tournament.reinstate (undo a
- * disqualification) and tournament.correct-result (standings only: the game
- * record and ratings are untouched, pairings already made stand). A reason
- * is mandatory (≤ 500) and goes to Tournament's audit. A version conflict
- * reloads the tournament and asks to check and retry.
- */
-function AdminFix({ t, fix, who, onClose, onDone, reload }: {
-  t: Tournament
-  fix: Fix
-  who: (pid?: string) => ReactNode
-  onClose: () => void
-  onDone: (msg: string) => void
-  reload: () => Promise<void>
-}) {
-  const gw = useGateway()
-  const { status } = useSession()
-  const ids = { reason: useId(), result: useId(), title: useId() }
-  const choices = fix.kind === 'result' ? resultChoices(fix.pairing.result) : []
-  const [result, setResult] = useState<CorrectedResult | ''>(choices[0] ?? '')
-  const [reason, setReason] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const n = [...reason.trim()].length
-  const ok = n > 0 && n <= 500 && (fix.kind === 'reinstate' || !!result) && status === 'ready'
-
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose() }
-    document.addEventListener('keydown', esc)
-    return () => document.removeEventListener('keydown', esc)
-  }, [busy, onClose])
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    setBusy(true)
-    setError('')
-    const base = { tournament_id: t.tournament_id, expected_version: t.version, reason: reason.trim() }
-    const r = await command(gw, fix.kind === 'reinstate'
-      ? { type: 'tournament.reinstate', ...base, player_id: fix.playerId }
-      : { type: 'tournament.correct-result', ...base, pairing_id: fix.pairing.pairing_id, result })
-    const c = r ? errorCode(r) : ''
-    if (!r || c) {
-      // A retry sends the version this re-read brings; the button waits for it.
-      await reload()
-      setBusy(false)
-      setError(r ? failure(c) : 'კავშირი შეწყდა — ვამოწმებთ ტურნირის მდგომარეობას; შეამოწმე, შესრულდა თუ არა, სანამ თავიდან სცდი.')
-      return
-    }
-    setBusy(false)
-    onDone(fix.kind === 'reinstate' ? 'დისკვალიფიკაცია გაუქმდა; ცხრილი განახლდება.' : 'შედეგი შესწორდა; ცხრილი გადაითვლება.')
-  }
-
-  return (
-    <div className="tadmin-dialog" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose() }}>
-      <form className="card" role="dialog" aria-modal="true" aria-labelledby={ids.title} onSubmit={(e) => void submit(e)}>
-        {fix.kind === 'reinstate' ? (
-          <>
-            <h2 id={ids.title}>დისკვალიფიკაციის გაუქმება</h2>
-            <p>მოთამაშე: <b>{who(fix.playerId)}</b></p>
-            <p className="muted small">მოთამაშე დაბრუნდება ტურნირში: მიმდინარე ტურნირში შემდეგი ტურიდან დაწყვილდება (გამოტოვებული ტურები ისე რჩება). ბოლო ცხრილი ხელახლა გამოქვეყნდება და პრიზისა და Ranking-ის ქულების უფლება აღდგება.</p>
-          </>
-        ) : (
-          <>
-            <h2 id={ids.title}>შედეგის შესწორება</h2>
-            <p>ტური {fix.pairing.round}, დაფა {fix.pairing.board}: <b>{who(fix.pairing.white_player_id)}</b> – <b>{who(fix.pairing.black_player_id)}</b></p>
-            <p>ახლანდელი შედეგი: <b>{score(fix.pairing.result)}</b>{fix.pairing.corrected && fix.pairing.original_result ? <span className="muted"> (თავდაპირველად {score(fix.pairing.original_result)})</span> : null}</p>
-            <label htmlFor={ids.result}>ახალი შედეგი</label>
-            <select id={ids.result} value={result} onChange={(e) => setResult(e.target.value as CorrectedResult)}>
-              {choices.map((c) => <option key={c} value={c}>{choiceLabels[c]}</option>)}
-            </select>
-            <p className="muted small">იცვლება მხოლოდ ცხრილი: ამ ტურის და ყველა შემდეგი დახურული ტურის ქულები და დამატებითი მაჩვენებლები გადაითვლება. უკვე შედგენილი წყვილები რჩება; პარტიის ჩანაწერი და რეიტინგი არ იცვლება.</p>
-          </>
-        )}
-        <label htmlFor={ids.reason}>მიზეზი · სავალდებულო</label>
-        <textarea id={ids.reason} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
-        <span className="muted small">{n} / 500 · ჩაიწერება აუდიტში</span>
-        {status !== 'ready' && <p className="error">კავშირი არ არის — ქმედებას კავშირის აღდგენის შემდეგ გაგზავნი.</p>}
-        {error && <p className="error" role="alert">{error}</p>}
-        <div className="row">
-          <button className="danger" disabled={!ok || busy}>
-            {busy ? 'იგზავნება…' : fix.kind === 'reinstate' ? 'დისკვალიფიკაციის გაუქმება' : 'შედეგის შესწორება'}
-          </button>
-          <button type="button" className="secondary" disabled={busy} onClick={onClose}>უკან დაბრუნება</button>
-        </div>
-      </form>
-    </div>
-  )
-}
-
-/** TournamentAdmin holds, resumes or cancels a tournament (admins). */
-function TournamentAdmin({ t, reload }: { t: Tournament; reload: () => Promise<void> }) {
-  const gw = useGateway()
-  const [reason, setReason] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState('')
-  const running = t.status === 'TOURNAMENT_STATUS_RUNNING'
-  const held = t.status === 'TOURNAMENT_STATUS_ON_HOLD'
-  const cancellable = held || t.status === 'TOURNAMENT_STATUS_REGISTRATION_OPEN' || t.status === 'TOURNAMENT_STATUS_REGISTRATION_CLOSED'
-  if (!running && !held && !cancellable) return null
-
-  const act = async (type: 'tournament.hold' | 'tournament.resume' | 'tournament.cancel') => {
-    const needsReason = type !== 'tournament.resume'
-    if (needsReason && !reason.trim()) return setNote('მიზეზი სავალდებულოა.')
-    const ask = {
-      'tournament.hold': 'ტურნირი შეჩერდება და მისი მიმდინარე პარტიების საათები გაჩერდება. გავაგრძელო?',
-      'tournament.resume': 'ტურნირი გაგრძელდება; შეჩერებული პარტიები იმავე დროით განახლდება. გავაგრძელო?',
-      'tournament.cancel': held
-        ? 'ტურნირი გაუქმდება: შეჩერებული პარტიები გაუქმდება შედეგის გარეშე და საბოლოო ცხრილი არ გამოქვეყნდება. გავაგრძელო?'
-        : 'ტურნირი გაუქმდება. გავაგრძელო?',
-    }[type]
-    if (!confirm(ask)) return
-    setBusy(true)
-    setNote('')
-    const r = await command(gw, { type, tournament_id: t.tournament_id, expected_version: t.version, ...(needsReason ? { reason: reason.trim() } : {}) })
-    await reload()
-    setBusy(false)
-    if (!r) setNote('კავშირი შეწყდა — ვამოწმებთ ტურნირის მდგომარეობას.')
-    else if (errorCode(r)) setNote(failure(errorCode(r)))
-    else setNote('შესრულდა.')
-  }
-
-  return (
-    <section className="card tournament-admin">
-      <h2>ადმინისტრირება</h2>
-      {(running || cancellable) && (
-        <label>მიზეზი<input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="მაგ. სერვერის ხარვეზი" /></label>
-      )}
-      <div className="row">
-        {running && <button className="danger" disabled={busy} onClick={() => void act('tournament.hold')}>შეჩერება</button>}
-        {held && <button disabled={busy} onClick={() => void act('tournament.resume')}>გაგრძელება</button>}
-        {cancellable && <button className="danger" disabled={busy} onClick={() => void act('tournament.cancel')}>გაუქმება</button>}
-      </div>
-      {note && <p className="muted">{note}</p>}
-    </section>
   )
 }

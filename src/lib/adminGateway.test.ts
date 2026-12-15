@@ -55,7 +55,7 @@ describe('Tbilisi days', () => {
 describe('subject links', () => {
   it('opens each kind of object', () => {
     expect(subjectLink('account', 'a')).toBe('/admin/users/a')
-    expect(subjectLink('tournament', 't')).toBe('/tournament/t')
+    expect(subjectLink('tournament', 't')).toBe('/admin/tournaments/t')
     expect(subjectLink('case', 'c')).toBe('/admin/fairplay/case/c')
     expect(subjectLink('game', 'g')).toBe('/game/g')
     expect(subjectLink('incident', 'i')).toBeNull()

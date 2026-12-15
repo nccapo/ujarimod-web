@@ -2,6 +2,8 @@
 // environment badge, the 48-hour verification deadline (sporting-rules.md §9,
 // §11) and the Home counters. Times are shown in Asia/Tbilisi.
 
+import { adminTournamentPath, tabs } from '../lib/tournament'
+
 export type Tone = 'danger' | 'warning' | 'neutral'
 
 export const TZ = 'Asia/Tbilisi'
@@ -58,14 +60,32 @@ export function sameTbilisiDay(a: number, b: number): boolean {
   return day.format(a) === day.format(b)
 }
 
-export type TournamentSummary = { held: { name: string }[]; running: number; today: number }
+type TournamentRow = { tournament_id: string; name: string; status: string; starts_at?: string }
+export type TournamentSummary = { held: TournamentRow[]; running: number; today: TournamentRow[] }
 
-export function summarizeTournaments(list: { name: string; status: string; starts_at?: string }[], now: number): TournamentSummary {
+export function summarizeTournaments(list: TournamentRow[], now: number): TournamentSummary {
   return {
     held: list.filter((t) => t.status === 'TOURNAMENT_STATUS_ON_HOLD'),
     running: list.filter((t) => t.status === 'TOURNAMENT_STATUS_RUNNING').length,
-    today: list.filter((t) => t.starts_at && sameTbilisiDay(Date.parse(t.starts_at), now)).length,
+    today: list.filter((t) => t.starts_at && sameTbilisiDay(Date.parse(t.starts_at), now)),
   }
+}
+
+/** listTab is the tournament list tab that shows a status ("running" when none does). */
+export function listTab(status: string): (typeof tabs)[number]['key'] {
+  return tabs.find((t) => (t.statuses as readonly string[]).some((s) => `TOURNAMENT_STATUS_${s}` === status))?.key ?? 'running'
+}
+
+/**
+ * counterTarget is where a Home tournament counter leads: the tournament's
+ * own panel page when it counts exactly one, else the list on the tab that
+ * holds them all (the running tab when they are spread over several).
+ */
+export function counterTarget(list: { tournament_id: string; status: string }[]): string {
+  if (list.length === 1) return adminTournamentPath(list[0].tournament_id)
+  const found = new Set(list.map((t) => listTab(t.status)))
+  const tab = found.size === 1 ? [...found][0] : 'running'
+  return tab === 'running' ? '/admin/tournaments' : `/admin/tournaments?tab=${tab}`
 }
 
 /** ago prints how long ago something happened ("6 სთ წინ"). */

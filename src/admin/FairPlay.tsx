@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { command, errorCode, type Msg } from '../lib/gateway'
 import { isDeletedId, useHandles, whoOf } from '../lib/players'
@@ -25,7 +25,9 @@ import {
 } from '../lib/fairplay'
 import { useCounts } from './AdminLayout'
 import { isParty } from './model'
-import { Confirm, Empty, Field, Notice, PageHead, SkeletonRows, Tabs, TextArea, useOnline, when } from './ui'
+import { RemoveLiveDialog } from './TournamentActions'
+import { adminTournamentPath } from '../lib/tournament'
+import { Confirm, Empty, Notice, PageHead, SkeletonRows, Tabs, TextArea, useOnline, when } from './ui'
 
 // Fair Play review (bible: moderation-fair-play.md, admin-design-brief.md §5):
 // one admin decides finally, without appeal; an admin who is party to a case
@@ -98,45 +100,8 @@ export function FairPlayCases() {
           </table>
         </div>
       )}
-      {remove && <RemoveLive onClose={() => setRemove(false)} onDone={(m) => { setRemove(false); setDone(m); void read() }} />}
+      {remove && <RemoveLiveDialog onClose={() => setRemove(false)} onDone={(m) => { setRemove(false); setDone(m); void read() }} />}
     </>
-  )
-}
-
-/** RemoveLive removes a player from a running tournament when cheating is evident during play. */
-function RemoveLive({ onClose, onDone }: { onClose: () => void; onDone: (msg: string) => void }) {
-  const gw = useGateway()
-  const tid = useId()
-  const pid = useId()
-  const [tournament, setTournament] = useState('')
-  const [player, setPlayer] = useState('')
-  const [rationale, setRationale] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  const submit = async () => {
-    const bad = textError(rationale, 'დასაბუთება')
-    if (bad) return setError(bad)
-    setBusy(true)
-    setError('')
-    const r = await command(gw, { type: 'fairplay.remove-live', tournament_id: tournament.trim(), player_id: player.trim(), rationale: rationale.trim() })
-    setBusy(false)
-    if (!r) return setError(lostText)
-    const c = errorCode(r)
-    if (c) return setError(failure(c))
-    onDone('მოხსნის გადაწყვეტილება ჩაიწერა; ტურნირი მას მალე შეასრულებს.')
-  }
-
-  return (
-    <Confirm title="მოხსნა ტურნირის დროს" confirmLabel="მოთამაშის მოხსნა" busy={busy} error={error}
-      canConfirm={!!tournament.trim() && !!player.trim() && !!rationale.trim()} onConfirm={() => void submit()} onClose={onClose}>
-      <p className="ua-muted ua-small">როცა თაღლითობა თამაშის დროს აშკარაა: მოთამაშე ტურნირიდან მაშინვე მოიხსნება, სვლები დაებლოკება, მეტოქეს მოგება ეთვლება და ტურნირებზე რეგისტრაცია 2 თვით აეკრძალება.</p>
-      <div className="ua-grid-2">
-        <Field label="ტურნირის ID" id={tid} required><input id={tid} className="ua-input ua-mono" value={tournament} onChange={(e) => setTournament(e.target.value)} /></Field>
-        <Field label="მოთამაშის ID" id={pid} required><input id={pid} className="ua-input ua-mono" value={player} onChange={(e) => setPlayer(e.target.value)} /></Field>
-      </div>
-      <TextArea label="დასაბუთება" value={rationale} onChange={setRationale} max={MaxText} required hint="მხოლოდ ადმინისტრაციისთვის" />
-    </Confirm>
   )
 }
 
@@ -199,7 +164,7 @@ export function FairPlayCase() {
       <div className="ua-facts">
         <div><span>ბრალდებული</span><strong>{isDeletedId(c.accused_id) ? <span className="deleted-player">{DELETED_LABEL}</span> : accused ? <Link to={`/player/${accused}`}>{accused}</Link> : <span className="ua-mono">{c.accused_id}</span>}</strong> <Link className="ua-small" to={`/admin/users/${c.accused_id}`}>მომხმარებლის ბარათი</Link></div>
         <div><span>გაიხსნა</span><strong className="ua-num">{when(c.opened_at)}</strong></div>
-        <div><span>სად</span><strong>{c.tournament_id ? <Link to={`/tournament/${c.tournament_id}`}>ტურნირი</Link> : c.game_id ? <Link to={`/game/${c.game_id}`}>პარტია</Link> : '—'}</strong></div>
+        <div><span>სად</span><strong>{c.tournament_id ? <Link to={adminTournamentPath(c.tournament_id)}>ტურნირი</Link> : c.game_id ? <Link to={`/game/${c.game_id}`}>პარტია</Link> : '—'}</strong></div>
         <div><span>ვერსია</span><strong className="ua-num">{c.version}</strong></div>
       </div>
 

@@ -226,7 +226,7 @@ export function subjectLink(type: string, id: string): string | null {
     case 'account':
       return `/admin/users/${e}`
     case 'tournament':
-      return `/tournament/${e}`
+      return `/admin/tournaments/${e}`
     case 'case':
       return `/admin/fairplay/case/${e}`
     case 'game':

@@ -1,5 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { actions, correctable, engineLabel, place, playable, points, reinstatable, resultChoices, score, seat } from './tournament'
+import {
+  actions,
+  adminTournamentPath,
+  byPairingNumber,
+  controlMessage,
+  correctable,
+  engineLabel,
+  failure,
+  fixMessage,
+  live,
+  needsReason,
+  place,
+  playable,
+  points,
+  reasonOK,
+  reinstatable,
+  removable,
+  removeLiveMessage,
+  resultChoices,
+  score,
+  seat,
+  shownRounds,
+  type Pairing,
+} from './tournament'
 
 describe('points', () => {
   it('formats half points without floating point', () => {
@@ -79,5 +102,74 @@ describe('admin corrections', () => {
   it('names the pairing engine', () => {
     expect(engineLabel('ujr-dutch-v1')).toContain('ჰოლანდიური')
     expect(engineLabel('ujr-swiss-v1')).toBe('შვეიცარიული სისტემა')
+  })
+})
+
+describe('admin commands', () => {
+  const t = { tournament_id: 't1', version: '7' }
+  it('sends a trimmed reason with hold and cancel, none with resume (ResumeRequest has no reason)', () => {
+    expect(controlMessage(t, 'tournament.hold', '  server fault ')).toEqual({ type: 'tournament.hold', tournament_id: 't1', expected_version: '7', reason: 'server fault' })
+    expect(controlMessage(t, 'tournament.cancel', 'x')).toMatchObject({ reason: 'x' })
+    expect(controlMessage(t, 'tournament.resume', 'ignored')).toEqual({ type: 'tournament.resume', tournament_id: 't1', expected_version: '7' })
+    expect(needsReason('tournament.resume')).toBe(false)
+    expect(needsReason('tournament.hold')).toBe(true)
+  })
+  it('requires a reason of 1–500 characters, counted as code points', () => {
+    expect(reasonOK('')).toBe(false)
+    expect(reasonOK('   ')).toBe(false)
+    expect(reasonOK('ა'.repeat(500))).toBe(true)
+    expect(reasonOK('ა'.repeat(501))).toBe(false)
+    expect(reasonOK(' ' + '😀'.repeat(500) + ' ')).toBe(true)
+  })
+  it('builds reinstate and correct-result with the version the dialog holds', () => {
+    const p = { pairing_id: 'p1', round: 1, board: 2, white_player_id: 'w', black_player_id: 'b', result: 'PAIRING_RESULT_WHITE_WIN' } as Pairing
+    expect(fixMessage(t, '9', { kind: 'reinstate', playerId: 'u1' }, ' fp error ', '')).toEqual({
+      type: 'tournament.reinstate', tournament_id: 't1', expected_version: '9', reason: 'fp error', player_id: 'u1',
+    })
+    expect(fixMessage(t, '9', { kind: 'result', pairing: p }, 'arbiter', 'DRAW')).toEqual({
+      type: 'tournament.correct-result', tournament_id: 't1', expected_version: '9', reason: 'arbiter', pairing_id: 'p1', result: 'DRAW',
+    })
+  })
+  it('builds Fair Play live removal with trimmed ids', () => {
+    expect(removeLiveMessage(' t1 ', 'u1 ', ' engine ')).toEqual({ type: 'fairplay.remove-live', tournament_id: 't1', player_id: 'u1', rationale: 'engine' })
+  })
+  it('offers live removal for an accepted player of a running or held tournament', () => {
+    const accepted = { status: 'ENTRY_STATUS_ACCEPTED' }
+    expect(removable({ status: 'TOURNAMENT_STATUS_RUNNING' }, accepted)).toBe(true)
+    expect(removable({ status: 'TOURNAMENT_STATUS_ON_HOLD' }, accepted)).toBe(true)
+    expect(removable({ status: 'TOURNAMENT_STATUS_REGISTRATION_CLOSED' }, accepted)).toBe(false)
+    expect(removable({ status: 'TOURNAMENT_STATUS_COMPLETED' }, accepted)).toBe(false)
+    expect(removable({ status: 'TOURNAMENT_STATUS_RUNNING' }, { status: 'ENTRY_STATUS_WITHDRAWN' })).toBe(false)
+    expect(removable({ status: 'TOURNAMENT_STATUS_RUNNING' }, { status: 'ENTRY_STATUS_DISQUALIFIED' })).toBe(false)
+  })
+  it('names errors in Georgian and keeps an unknown code', () => {
+    expect(failure('ERROR_CODE_VERSION_CONFLICT')).toMatch(/ამასობაში შეიცვალა/)
+    expect(failure('NOT_REGISTERED')).toMatch(/შემადგენლობაში/)
+    expect(failure('X_NEW')).toBe('შეცდომა: X_NEW')
+  })
+})
+
+describe('tournament page helpers', () => {
+  it('re-reads only while the tournament can change', () => {
+    expect(live('')).toBe(true)
+    expect(live('TOURNAMENT_STATUS_RUNNING')).toBe(true)
+    expect(live('TOURNAMENT_STATUS_ON_HOLD')).toBe(true)
+    expect(live('TOURNAMENT_STATUS_COMPLETED')).toBe(false)
+    expect(live('TOURNAMENT_STATUS_CANCELLED')).toBe(false)
+  })
+  it('orders entries by pairing number, unnumbered last in their order', () => {
+    const e = (player_id: string, pairing_number?: number) => ({ player_id, pairing_number })
+    expect(byPairingNumber([e('a'), e('b', 2), e('c', 1), e('d')]).map((x) => x.player_id)).toEqual(['c', 'b', 'a', 'd'])
+    expect(byPairingNumber(undefined)).toEqual([])
+  })
+  it('hides planned rounds from the round tabs', () => {
+    expect(shownRounds([
+      { number: 1, status: 'ROUND_STATUS_CLOSED' },
+      { number: 2, status: 'ROUND_STATUS_RUNNING' },
+      { number: 3, status: 'ROUND_STATUS_PLANNED' },
+    ]).map((r) => r.number)).toEqual([1, 2])
+  })
+  it('links a tournament into the panel', () => {
+    expect(adminTournamentPath('a/b')).toBe('/admin/tournaments/a%2Fb')
   })
 })

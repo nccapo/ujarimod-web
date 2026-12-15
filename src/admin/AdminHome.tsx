@@ -4,7 +4,7 @@ import { actionLabel } from '../lib/accounts'
 import { adminReadMessage, AdminReadError, detailSummary, readAudit, serviceLabels, subjectLink, type AuditEntry } from '../lib/adminGateway'
 import { useGateway } from '../lib/session'
 import { useCounts } from './AdminLayout'
-import { ago, deadlineLabel, tone } from './model'
+import { ago, counterTarget, deadlineLabel, tone } from './model'
 import { Actor } from './people'
 import { useAccountRefs } from './refs'
 import { Notice, SkeletonRows, when } from './ui'
@@ -52,7 +52,8 @@ export function AdminHome() {
       }),
     },
     {
-      label: 'შეჩერებული ტურნირები', to: '/admin/tournaments', link: 'ტურნირები',
+      label: 'შეჩერებული ტურნირები', to: t && t !== 'error' ? counterTarget(t.held) : '/admin/tournaments',
+      link: t && t !== 'error' && t.held.length === 1 ? 'ტურნირის გახსნა' : 'ტურნირები',
       ...(t === undefined ? loading : t === 'error' ? failed : {
         value: t.held.length,
         badge: t.held.length
@@ -62,9 +63,10 @@ export function AdminHome() {
       }),
     },
     {
-      label: 'დღევანდელი ტურნირები', to: '/admin/tournaments', link: 'ტურნირები',
+      label: 'დღევანდელი ტურნირები', to: t && t !== 'error' ? counterTarget(t.today) : '/admin/tournaments',
+      link: t && t !== 'error' && t.today.length === 1 ? 'ტურნირის გახსნა' : 'ტურნირები',
       ...(t === undefined ? loading : t === 'error' ? failed : {
-        value: t.today,
+        value: t.today.length,
         badge: <span className="ua-badge ua-badge--neutral ua-num">მიმდინარეობს {t.running}</span>,
         meta: 'დღე Asia/Tbilisi დროით',
       }),
