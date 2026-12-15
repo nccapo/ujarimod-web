@@ -190,9 +190,9 @@ test('verifications: approve and reject Organizer applications', async () => {
   expect(JSON.stringify(me)).toMatch(/APPROVED|organizer/i)
 })
 
-/** organizer makes an Organizer: the account applies and `ops` approves over the API. */
-async function organizer(label: string): Promise<Account> {
-  const a = await new Account(label).signup()
+/** organizer makes an Organizer (a new account, or one given): it applies and `ops` approves over the API. */
+async function organizer(who: string | Account): Promise<Account> {
+  const a = typeof who === 'string' ? await new Account(who).signup() : who
   // ops signed in at the start of the file; its access token lasts 10 minutes.
   ops.token = (await ops.api<{ access_token: string }>('/v1/session/refresh')).access_token
   const req = await a.api('/v1/verifications/organizer', { auth: true, body: { first_name: 'Org', last_name: `Smoke${RUN}`, phone: '+995555123456', email: a.email } })
@@ -239,6 +239,40 @@ test('users: suspend Organizer status from the card; a stale dialog is refused',
   await expect(dialog().getByText('ანგარიში უკვე აღარ არის ორგანიზატორი')).toBeVisible()
   await dialog().getByRole('button', { name: 'უკან დაბრუნება' }).click()
   await expect(page.getByRole('region', { name: /ორგანიზატორის სტატუსი/ }).getByText('შეჩერებულია', { exact: true })).toBeVisible()
+})
+
+test('users: an admin who is also an Organizer cannot suspend their own Organizer status', async ({ browser }) => {
+  // Only an admin opens a user card, so the Organizer viewing their own card is an admin too.
+  // Its own browser context keeps the shared page signed in as `ui`.
+  const self = await admin('selforg', false)
+  await organizer(self)
+  const ctx = await browser.newContext()
+  const p = await ctx.newPage()
+  p.on('pageerror', (e) => console.log(`page error: ${e.message}`))
+  await signIn(p, self)
+  await expect(p.getByRole('heading', { name: 'დამატებითი დაცვა' })).toBeVisible()
+  await p.getByLabel('კოდი').fill(await freshTOTP(self.totpSecret))
+  await p.getByRole('button', { name: 'დადასტურება' }).click()
+  await p.waitForURL('**/home')
+
+  await p.goto(`/admin/users/${self.id}`)
+  await expect(p.getByRole('heading', { name: self.handle, level: 1 })).toBeVisible()
+  await expect(p.getByText('ეს შენი ანგარიშია')).toBeVisible()
+  const panel = p.getByRole('region', { name: /ორგანიზატორის სტატუსი/ })
+  await expect(panel.getByText('ორგანიზატორი', { exact: true })).toBeVisible()
+  const suspend = panel.getByRole('button', { name: 'ორგანიზატორის სტატუსის შეჩერება' })
+  await expect(suspend).toBeDisabled()
+  await expect(panel.getByText('საკუთარ ანგარიშზე გამორთულია.')).toBeVisible()
+  await suspend.click({ force: true })
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await p.screenshot({ path: 'test-results/organizer-own-card.png', fullPage: true })
+  await ctx.close()
+
+  // Nothing changed: the role is still there and no suspension was audited.
+  const after = await card(self)
+  expect(after.roles).toEqual(expect.arrayContaining(['admin', 'organizer']))
+  expect(after.organizer_status).toBe('ACTIVE')
+  expect(after.audit.some((x) => x.action === 'organizer-suspended')).toBe(false)
 })
 
 test('fair play: decide, revoke and restore a sanction, version conflict, revise', async () => {
