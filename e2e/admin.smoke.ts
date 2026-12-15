@@ -1,0 +1,373 @@
+// Admin panel smoke test: the main admin flows in a real browser against the
+// isolated end-to-end stack (TOTP required). Test data comes from e2e/stack.ts
+// through the public APIs; every admin action is taken in the panel.
+//
+//   (in the Bible) dev/e2e/stack.sh up
+//   npm run smoke
+import { readFileSync } from 'node:fs'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import {
+  Account,
+  admin,
+  finishedFriendly,
+  freshTOTP,
+  liveFriendly,
+  mailCode,
+  markMailSeen,
+  player,
+  RUN,
+  runningTournament,
+  tournament,
+  until,
+} from './stack'
+
+test.describe.configure({ mode: 'serial' })
+
+let page: Page
+let ui: Account // the admin in the browser
+let ops: Account // a second admin that prepares data over the API
+
+const dialog = () => page.getByRole('dialog')
+const reason = (text: string) => dialog().getByLabel(/მიზეზი|დასაბუთება/).fill(text)
+
+async function signIn(p: Page, who: Account) {
+  await markMailSeen(who.email)
+  await p.goto('/login')
+  await p.getByLabel('ელფოსტა').fill(who.email)
+  await p.getByRole('button', { name: 'კოდის მიღება' }).click()
+  await p.getByLabel('კოდი').fill(await mailCode(who.email))
+  await p.getByRole('button', { name: 'შესვლა', exact: true }).click()
+}
+
+test.beforeAll(async ({ browser }) => {
+  ops = await admin('ops', true)
+  ui = await admin('ui', false)
+  page = await browser.newPage()
+  page.on('pageerror', (e) => console.log(`page error: ${e.message}`))
+  // One TOTP sign-in for the whole file; the tests share this page.
+  await signIn(page, ui)
+  await expect(page.getByRole('heading', { name: 'დამატებითი დაცვა' })).toBeVisible()
+  await page.getByLabel('კოდი').fill(await freshTOTP(ui.totpSecret))
+  await page.getByRole('button', { name: 'დადასტურება' }).click()
+  await page.waitForURL('**/home')
+})
+
+test.afterAll(async () => {
+  ops?.close()
+  await page?.close()
+})
+
+test('an admin signed in with TOTP reaches the panel', async () => {
+  await page.goto('/admin')
+  await expect(page.getByRole('heading', { name: 'მთავარი', level: 1 })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'ადმინის განყოფილებები' })).toBeVisible()
+})
+
+test('users: search, card, suspend and restore, admin role, TOTP enroll and reset', async () => {
+  const target = await new Account('user').signup()
+  await page.goto('/admin/users')
+  await page.getByRole('search').getByLabel('ძებნა').fill(target.handle)
+  await page.getByRole('search').getByRole('button', { name: 'ძებნა' }).click()
+  await page.getByRole('link', { name: target.handle, exact: true }).click()
+  await expect(page.getByRole('heading', { name: target.handle, level: 1 })).toBeVisible()
+  await expect(page.getByText(target.email)).toBeVisible()
+
+  const act = async (button: string, confirm: string, done: string | RegExp) => {
+    await page.getByRole('button', { name: button, exact: true }).click()
+    await expect(dialog().getByRole('button', { name: confirm })).toBeDisabled()
+    await reason(`smoke ${RUN}: ${button}`)
+    await dialog().getByRole('button', { name: confirm }).click()
+    await expect(page.getByText(done).first()).toBeVisible()
+  }
+  await act('ანგარიშის შეჩერება', 'ანგარიშის შეჩერება', 'ანგარიში შეჩერდა')
+  // A suspended account cannot refresh its session.
+  await expect(target.api('/v1/session/refresh')).rejects.toThrow()
+  await act('ანგარიშის აღდგენა', 'ანგარიშის აღდგენა', 'ანგარიში აღდგა')
+  await act('ადმინის როლის მინიჭება', 'ადმინის როლის მინიჭება', 'ადმინის როლი მიენიჭა')
+  await act('გასაღების შექმნა', 'გასაღების შექმნა', 'TOTP გასაღები შეიქმნა')
+  await expect(page.getByRole('heading', { name: /TOTP გასაღები/ })).toBeVisible()
+  await page.getByRole('button', { name: 'დასრულება' }).click()
+  await expect(page.getByRole('heading', { name: /TOTP გასაღები/ })).toHaveCount(0)
+  await act('TOTP-ის გაუქმება', 'TOTP-ის გაუქმება', 'TOTP გაუქმდა')
+  await act('როლის ჩამორთმევა', 'როლის ჩამორთმევა', 'ადმინის როლი ჩამოერთვა')
+  // The card's Identity audit lists what was done.
+  await expect(page.getByRole('cell', { name: `smoke ${RUN}: ანგარიშის შეჩერება` })).toBeVisible()
+})
+
+test('users: an admin cannot act on their own card', async () => {
+  await page.goto('/admin/users')
+  await page.getByRole('search').getByLabel('ძებნა').fill(ui.handle)
+  await page.getByRole('search').getByRole('button', { name: 'ძებნა' }).click()
+  await page.getByRole('link', { name: ui.handle, exact: true }).click()
+  await expect(page.getByText('ეს შენი ანგარიშია')).toBeVisible()
+  for (const name of ['ანგარიშის შეჩერება', 'როლის ჩამორთმევა', 'TOTP-ის გაუქმება']) {
+    await expect(page.getByRole('button', { name, exact: true })).toBeDisabled()
+  }
+})
+
+test('audit: filters and CSV export', async () => {
+  await page.goto('/admin/audit')
+  await expect(page.getByRole('heading', { name: 'აუდიტი', level: 1 })).toBeVisible()
+  await page.getByLabel('ქმედება').selectOption('account-suspended')
+  await expect(page).toHaveURL(/action=account-suspended/)
+  const rows = page.locator('tbody tr')
+  await expect(rows.first()).toBeVisible()
+  await expect(rows.filter({ hasText: `smoke ${RUN}: ანგარიშის შეჩერება` })).toHaveCount(1)
+  // A future day has nothing.
+  await page.getByLabel('დან').fill('2099-01-01')
+  await expect(page.getByText('ამ ფილტრით ჩანაწერი არ არის')).toBeVisible()
+  await page.getByRole('button', { name: 'ფილტრის გასუფთავება' }).click()
+  await expect(page).not.toHaveURL(/action=/)
+
+  await page.getByLabel('ქმედება').selectOption('account-suspended')
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'CSV ექსპორტი' }).click()
+  const file = await (await download).path()
+  const csv = readFileSync(file, 'utf8')
+  expect(csv.split('\n')[0]).toMatch(/,/)
+  expect(csv).toContain(`smoke ${RUN}: ანგარიშის შეჩერება`)
+  await expect(page.getByText(/ჩამოიტვირთა \d+ ჩანაწერი/)).toBeVisible()
+})
+
+test('verifications: approve and reject Organizer applications', async () => {
+  const yes = await new Account('orgyes').signup()
+  const no = await new Account('orgno').signup()
+  for (const [a, first] of [[yes, 'Nino'], [no, 'Giorgi']] as const) {
+    await a.api('/v1/verifications/organizer', { auth: true, body: { first_name: first, last_name: `Smoke${RUN}`, phone: '+995555123456', email: a.email } })
+  }
+  await page.goto('/admin/verifications')
+  await page.getByRole('button', { name: `Nino Smoke${RUN}` }).click()
+  await page.getByRole('region', { name: 'განაცხადი' }).getByRole('button', { name: 'დადასტურება' }).click()
+  await expect(page.getByText(`@${yes.handle}: განაცხადი დადასტურდა.`)).toBeVisible()
+
+  await page.getByRole('button', { name: `Giorgi Smoke${RUN}` }).click()
+  const review = page.getByRole('region', { name: 'განაცხადი' })
+  await review.getByRole('button', { name: 'უარყოფა' }).click()
+  await expect(review.getByText('უარის მიზეზი მიუთითე.')).toBeVisible()
+  await review.getByLabel(/მიზეზი/).fill(`smoke ${RUN}: not a club`)
+  await review.getByRole('button', { name: 'უარყოფა' }).click()
+  await expect(page.getByText(`@${no.handle}: განაცხადი უარყოფილია.`)).toBeVisible()
+
+  const me = await yes.api('/v1/me', { method: 'GET', auth: true })
+  expect(JSON.stringify(me)).toMatch(/APPROVED|organizer/i)
+})
+
+test('fair play: decide, revoke and restore a sanction, version conflict, revise', async () => {
+  const [a, b] = [await player('fa'), await player('fb')]
+  const { gameId, white, black } = await finishedFriendly(a, b)
+  await until('the report to be accepted', async () => (await black.command({ type: 'fairplay.report', game_id: gameId, accused_id: white.id, category: 'CHEATING', description: `smoke ${RUN}` })).ok, 15_000, 500)
+  const caseOf = async () => ((await ops.query({ type: 'fairplay.cases', statuses: ['OPEN', 'DECIDED'], limit: 100 })).payload.cases ?? []).find((c: any) => c.game_id === gameId)
+  const kase = await until('the case', caseOf)
+
+  await page.goto('/admin/fairplay')
+  await page.goto(`/admin/fairplay/case/${kase.case_id}`)
+  const decision = page.getByRole('region', { name: 'გადაწყვეტილება' })
+  await decision.getByLabel('დარღვევა დადასტურდა').check()
+  await decision.getByLabel('დასაბუთება').fill(`smoke ${RUN}: engine moves`)
+  await decision.getByRole('button', { name: 'გადაწყვეტილების ჩაწერა' }).click()
+  await dialog().getByRole('button', { name: 'გადაწყვეტილების ჩაწერა' }).click()
+  await expect(page.getByText('გადაწყვეტილება ჩაიწერა.')).toBeVisible()
+
+  const sanctions = page.getByRole('region', { name: 'სანქციები' })
+  await sanctions.getByRole('button', { name: 'მოხსნა' }).first().click()
+  await reason(`smoke ${RUN}: revoke`)
+  await dialog().getByRole('button', { name: 'სანქციის მოხსნა' }).click()
+  await expect(sanctions.getByRole('button', { name: 'აღდგენა' }).first()).toBeVisible()
+  await sanctions.getByRole('button', { name: 'აღდგენა' }).first().click()
+  await reason(`smoke ${RUN}: restore`)
+  await dialog().getByRole('button', { name: 'სანქციის აღდგენა' }).click()
+  await expect(sanctions.getByRole('button', { name: 'მოხსნა' }).first()).toBeVisible()
+
+  // A second case: another admin decides while this page is open.
+  const [c, d] = [await player('fc'), await player('fd')]
+  const g2 = await finishedFriendly(c, d)
+  await until('the second report', async () => (await g2.black.command({ type: 'fairplay.report', game_id: g2.gameId, accused_id: g2.white.id, category: 'CHEATING', description: `smoke ${RUN} 2` })).ok, 15_000, 500)
+  const k2 = await until('the second case', async () => ((await ops.query({ type: 'fairplay.cases', statuses: ['OPEN'], limit: 100 })).payload.cases ?? []).find((x: any) => x.game_id === g2.gameId))
+  await page.goto(`/admin/fairplay/case/${k2.case_id}`)
+  await expect(decision.getByRole('heading', { name: 'გადაწყვეტილება' })).toBeVisible()
+  const other = await ops.command({ type: 'fairplay.decide', case_id: k2.case_id, expected_version: k2.version, finding: 'NO_VIOLATION_FOUND', rationale: `smoke ${RUN}: other admin` })
+  expect(other.ok, JSON.stringify(other)).toBe(true)
+  // This page still holds the old version: its decision meets the conflict.
+  await decision.getByLabel('მტკიცებულება არასაკმარისია').check()
+  await decision.getByLabel('დასაბუთება').fill(`smoke ${RUN}: stale`)
+  await decision.getByRole('button', { name: 'გადაწყვეტილების ჩაწერა' }).click()
+  await dialog().getByRole('button', { name: 'გადაწყვეტილების ჩაწერა' }).click()
+  await expect(page.getByText('საქმე ამასობაში შეიცვალა')).toBeVisible()
+  await expect(page.getByText(`smoke ${RUN}: other admin`)).toBeVisible()
+  // The fresh case now offers the revision.
+  const revise = page.getByRole('region', { name: 'გადაწყვეტილება' })
+  await expect(revise.getByRole('heading', { name: 'გადაწყვეტილების ახალი რედაქცია' })).toBeVisible()
+  await expect(revise.getByLabel('დარღვევა დადასტურდა')).toHaveCount(0)
+  await revise.getByLabel('მტკიცებულება არასაკმარისია').check()
+  await revise.getByLabel('დასაბუთება').fill(`smoke ${RUN}: revised`)
+  await revise.getByRole('button', { name: 'რედაქციის ჩაწერა' }).click()
+  await dialog().getByRole('button', { name: 'რედაქციის ჩაწერა' }).click()
+  await expect(page.getByText('ახალი რედაქცია ჩაიწერა.')).toBeVisible()
+})
+
+test('tournaments: Challenger is not offered; live removal, undo disqualification, correct result, hold, resume, cancel', async () => {
+  await page.goto('/admin/tournaments?create=1')
+  const category = page.getByLabel('კატეგორია')
+  await expect(category.locator('option')).toHaveText(['Open 100', 'Masters', 'Grand Slam'])
+  // Tournament refuses an admin's Challenger too.
+  const refused = await ops.command({ type: 'tournament.create', name: `Adm Ch ${RUN}`, pool: { initial_ms: 180_000, increment_ms: 2_000 }, rounds: 3, starts_at: new Date(Date.now() + 600_000).toISOString(), category: 'CHALLENGER', round_pause_ms: 1000 })
+  expect(refused.code).toBe('ERROR_CODE_INVALID_ARGUMENT')
+  await page.getByRole('button', { name: 'დახურვა' }).click()
+
+  const ps = [await player('ta'), await player('tb'), await player('tc'), await player('td')]
+  const t = await runningTournament(ops, ps, 2)
+  const pairing = t.pairings.find((p: any) => p.game_id)!
+  const loser = ps.find((p) => p.id === pairing.white_player_id)!
+  // Round 1: White resigns on one board; the other board's game goes on.
+  await resign(loser, pairing.game_id)
+
+  // Live removal of the other board's White: disqualified at once. Their game
+  // goes on (Tournament keeps it; the Gateway stops their moves).
+  const other = t.pairings.find((p: any) => p.game_id && p.pairing_id !== pairing.pairing_id)!
+  const cheat = other.white_player_id
+  await page.goto('/admin/fairplay')
+  await page.getByRole('button', { name: 'მოხსნა ტურნირის დროს' }).click()
+  await dialog().getByLabel('ტურნირის ID').fill(t.id)
+  await dialog().getByLabel('მოთამაშის ID').fill(cheat)
+  await dialog().getByLabel('დასაბუთება').fill(`smoke ${RUN}: live removal`)
+  await dialog().getByRole('button', { name: 'მოთამაშის მოხსნა' }).click()
+  await expect(dialog()).toHaveCount(0)
+
+  // Undo the disqualification on the tournament page.
+  await page.goto(`/tournament/${t.id}`)
+  await page.getByRole('button', { name: 'დისკვალიფიკაციის გაუქმება' }).first().click()
+  await dialog().getByLabel(/მიზეზი/).fill(`smoke ${RUN}: reinstate`)
+  await submit('დისკვალიფიკაციის გაუქმება', page.getByText('დისკვალიფიკაცია გაუქმდა; ცხრილი განახლდება.'))
+  // The other board ends too, so round 1 can close.
+  await resign(ps.find((p) => p.id === other.black_player_id)!, other.game_id)
+
+  // Correct the resigned game's result once round 1 has closed.
+  await until('round 1 to close', async () => ((await tournament(ops, t.id))?.current_round ?? 0) >= 2, 60_000, 1000)
+  await page.reload()
+  await page.getByRole('tablist', { name: 'ტური' }).getByRole('tab', { name: '1' }).click()
+  await page.getByRole('button', { name: 'შედეგის შესწორება' }).first().click()
+  await dialog().getByLabel(/მიზეზი/).fill(`smoke ${RUN}: arbiter error`)
+  await submit('შედეგის შესწორება', page.getByText('შედეგი შესწორდა; ცხრილი გადაითვლება.'))
+
+  // Hold, resume and cancel from the admin list.
+  await page.goto('/admin/tournaments')
+  const name = (await tournament(ops, t.id)).name
+  const row = page.getByRole('row').filter({ hasText: name })
+  await row.getByRole('button', { name: 'შეჩერება' }).click()
+  await reason(`smoke ${RUN}: hold`)
+  await submit('ტურნირის შეჩერება', row.getByText('შეჩერებულია'))
+  // The reinstated player takes part again, so the hold reaches their inbox.
+  const reinstated = ps.find((p) => p.id === cheat)!
+  await until('the reinstated player\'s pause notice', async () =>
+    ((await reinstated.query({ type: 'notification.inbox', limit: 20 })).payload?.items ?? [])
+      .some((i: any) => i.topic === 'TOPIC_TOURNAMENT_PAUSED' && i.params?.tournament_id === t.id), 20_000, 500)
+  await row.getByRole('button', { name: 'გაგრძელება' }).click()
+  await submit('ტურნირის გაგრძელება', row.getByText('მიმდინარეობს'))
+  // Another admin holds and resumes while this dialog is open: the first try
+  // shows the conflict, the second sends the version just read.
+  await row.getByRole('button', { name: 'შეჩერება' }).click()
+  await reason(`smoke ${RUN}: hold to cancel`)
+  for (const type of ['tournament.hold', 'tournament.resume']) {
+    const { version } = await tournament(ops, t.id)
+    const r = await ops.command({ type, tournament_id: t.id, expected_version: version, ...(type === 'tournament.hold' ? { reason: `smoke ${RUN}: other admin` } : {}) })
+    expect(r.ok, JSON.stringify(r)).toBe(true)
+  }
+  await dialog().getByRole('button', { name: 'ტურნირის შეჩერება' }).click()
+  await expect(dialog().getByText(/ტურნირი ამასობაში შეიცვალა/)).toBeVisible()
+  await dialog().getByRole('button', { name: 'ტურნირის შეჩერება' }).click()
+  await expect(row.getByText('შეჩერებულია')).toBeVisible()
+  await row.getByRole('button', { name: 'გაუქმება' }).click()
+  await reason(`smoke ${RUN}: cancel`)
+  await submit('ტურნირის გაუქმება', page.getByText(`${name}: გაუქმდა.`))
+  await until('the tournament to be cancelled', async () => (await tournament(ops, t.id))?.status === 'TOURNAMENT_STATUS_CANCELLED', 20_000)
+  ps.forEach((p) => p.close())
+})
+
+test('incidents: pause and resume tournament games; two-step Friendly cancel', async () => {
+  const ps = [await player('ia'), await player('ib')]
+  const t = await runningTournament(ops, ps, 1)
+  await page.goto('/admin/incidents')
+  await page.getByLabel(/ხარვეზის აღწერა/).fill(`smoke ${RUN}: incident`)
+  await page.getByRole('button', { name: 'ყველას შეჩერება' }).click()
+  await dialog().getByRole('button', { name: 'ყველას შეჩერება' }).click()
+  await expect(page.getByText('ტურნირის პარტიები შეჩერდა; ტურნირები ავტომატურად შეჩერდება.')).toBeVisible()
+  await until('the tournament to be held', async () => (await tournament(ops, t.id))?.status === 'TOURNAMENT_STATUS_ON_HOLD', 20_000)
+  await page.getByRole('button', { name: 'ყველას გაგრძელება' }).click()
+  await dialog().getByRole('button', { name: 'ყველას გაგრძელება' }).click()
+  await expect(page.getByText('ტურნირის პარტიები გაგრძელდა.')).toBeVisible()
+
+  const [a, b] = [await player('ja'), await player('jb')]
+  const f = await liveFriendly(a, b)
+  await page.getByRole('button', { name: '1. სიის ნახვა' }).click()
+  await expect(page.locator(`a[href="/game/${f.gw.id}"]`)).toBeVisible()
+  await page.getByRole('button', { name: '2. გაუქმება' }).click()
+  await dialog().getByRole('button', { name: /პარტიის გაუქმება/ }).click()
+  await expect(page.getByText('ამხანაგური პარტიები გაუქმდა შედეგისა და რეიტინგის გარეშე.')).toBeVisible()
+  const after = (await a.request({ type: 'game.sync', game_id: f.gw.id })).payload as any
+  expect(after.status).toBe('GAME_STATUS_ABORTED')
+  ;[...ps, a, b].forEach((p) => p.close())
+})
+
+test('account closure, then "deleted player" in the panel and on public pages', async ({ browser }) => {
+  const [a, b] = [await player('ca'), await player('cb')]
+  const { gameId } = await finishedFriendly(a, b)
+  const gone = a
+  // The player closes their own account in their browser.
+  const ctx = await browser.newContext()
+  const p = await ctx.newPage()
+  await signIn(p, gone)
+  await p.waitForURL('**/home')
+  await p.goto('/account')
+  await p.getByRole('button', { name: 'რა მოხდება დახურვისას?' }).click()
+  await p.getByLabel(/გავიგე, რომ ეს საბოლოოა/).check()
+  await markMailSeen(gone.email)
+  await p.getByRole('button', { name: 'დახურვის კოდის მიღება ელფოსტაზე' }).click()
+  await p.getByLabel('6-ნიშნა კოდი').fill(await mailCode(gone.email))
+  await p.getByLabel(/დასადასტურებლად ჩაწერე შენი მეტსახელი/).fill(gone.handle)
+  await p.getByRole('button', { name: 'ანგარიშის საბოლოოდ დახურვა' }).click()
+  await p.waitForURL('**/account/closed')
+  await ctx.close()
+
+  // Admin: the account is found only by id and shows as deleted, read-only.
+  await page.goto(`/admin/users?q=${gone.handle}`)
+  await expect(page.getByText('ანგარიში ვერ მოიძებნა')).toBeVisible()
+  await page.goto(`/admin/users/${gone.id}`)
+  await expect(page.getByRole('heading', { name: 'წაშლილი მოთამაშე', level: 1 })).toBeVisible()
+  await expect(page.getByText('ანგარიში დახურულია')).toBeVisible()
+
+  // Public pages: the old handle is gone; the game shows the deleted label.
+  await page.goto(`/player/${gone.handle}`)
+  await expect(page.getByText(gone.handle, { exact: true })).toHaveCount(0)
+  await page.goto(`/game/${gameId}/moves`)
+  await expect(page.getByText('წაშლილი მოთამაშე').first()).toBeVisible()
+  await page.goto(`/player/${b.handle}/games`)
+  await expect(page.getByText('წაშლილი მოთამაშე').first()).toBeVisible()
+  b.close()
+})
+
+/** resign waits until a game started, then resigns it for that player. */
+async function resign(who: Account, gameId: string) {
+  const snap = await until('the game to start', async () => {
+    const r = await who.request({ type: 'game.subscribe', game_id: gameId })
+    const s = r.payload as any
+    return r.type === 'game.snapshot' && s.status === 'GAME_STATUS_ACTIVE' ? s : undefined
+  }, 30_000, 500)
+  const res = await who.command({ type: 'game.command', game_id: gameId, action: 'resign', expected_version: snap.game_version, expected_ply: snap.ply ?? 0 })
+  expect(res.ok, JSON.stringify(res)).toBe(true)
+}
+
+/**
+ * submit confirms the open dialog and waits for done. A running tournament
+ * changes on its own (a result, a new round), so one version conflict is
+ * retried: the dialog then holds the version it just read.
+ */
+async function submit(button: string, done: Locator) {
+  const confirm = dialog().getByRole('button', { name: button })
+  const conflict = dialog().getByText(/ამასობაში შეიცვალა/)
+  await confirm.click()
+  await expect(done.or(conflict)).toBeVisible()
+  if (await conflict.isVisible()) {
+    await confirm.click()
+    await expect(done).toBeVisible()
+  }
+}

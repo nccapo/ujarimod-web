@@ -127,8 +127,11 @@ export function Audit() {
     ...(entries ?? []).filter((e) => e.subject_type === 'account').map((e) => e.subject_id),
   ])
 
+  // From the address bar, not this render's params (React Router hands even
+  // a setParams callback the rendered ones): a change right after "clear
+  // filter" must not bring the cleared filters back.
   const set = (k: 'actor' | 'action' | 'from' | 'to', v: string) => {
-    const next = new URLSearchParams(params)
+    const next = new URLSearchParams(window.location.search)
     if (v) next.set(k, v)
     else next.delete(k)
     setParams(next)

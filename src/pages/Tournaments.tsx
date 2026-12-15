@@ -425,18 +425,15 @@ function AdminFix({ t, fix, who, onClose, onDone, reload }: {
     const r = await command(gw, fix.kind === 'reinstate'
       ? { type: 'tournament.reinstate', ...base, player_id: fix.playerId }
       : { type: 'tournament.correct-result', ...base, pairing_id: fix.pairing.pairing_id, result })
-    setBusy(false)
     const c = r ? errorCode(r) : ''
-    if (!r) {
-      setError('კავშირი შეწყდა — ვამოწმებთ ტურნირის მდგომარეობას; შეამოწმე, შესრულდა თუ არა, სანამ თავიდან სცდი.')
-      void reload()
+    if (!r || c) {
+      // A retry sends the version this re-read brings; the button waits for it.
+      await reload()
+      setBusy(false)
+      setError(r ? failure(c) : 'კავშირი შეწყდა — ვამოწმებთ ტურნირის მდგომარეობას; შეამოწმე, შესრულდა თუ არა, სანამ თავიდან სცდი.')
       return
     }
-    if (c) {
-      setError(failure(c))
-      void reload()
-      return
-    }
+    setBusy(false)
     onDone(fix.kind === 'reinstate' ? 'დისკვალიფიკაცია გაუქმდა; ცხრილი განახლდება.' : 'შედეგი შესწორდა; ცხრილი გადაითვლება.')
   }
 
@@ -502,11 +499,11 @@ function TournamentAdmin({ t, reload }: { t: Tournament; reload: () => Promise<v
     setBusy(true)
     setNote('')
     const r = await command(gw, { type, tournament_id: t.tournament_id, expected_version: t.version, ...(needsReason ? { reason: reason.trim() } : {}) })
+    await reload()
     setBusy(false)
     if (!r) setNote('კავშირი შეწყდა — ვამოწმებთ ტურნირის მდგომარეობას.')
     else if (errorCode(r)) setNote(failure(errorCode(r)))
     else setNote('შესრულდა.')
-    void reload()
   }
 
   return (
