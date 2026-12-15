@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { poolLabel, pools } from '../lib/chess'
 import { command, errorCode, type Msg } from '../lib/gateway'
 import { gameStatusLabels, incidentActionLabels, summary, type ControlledGame, type IncidentGame } from '../lib/incident'
 import { categories } from '../lib/labels'
 import { useGateway } from '../lib/session'
-import { statusLabels, tabs, type Tournament } from '../lib/tournament'
-import { failure } from '../pages/Tournaments'
+import { adminTournamentPath, failure, tabs, type ControlType, type Detail, type Tournament } from '../lib/tournament'
 import { useCounts } from './AdminLayout'
 import { tournamentActions } from './model'
+import { ControlDialog, StatusBadge } from './TournamentActions'
 import { Confirm, Empty, Field, Notice, PageHead, SkeletonRows, Tabs, TextArea, useOnline, when } from './ui'
 
 // Incidents (game-service.md, OPEN-G01) and tournaments (tournament.md,
@@ -139,14 +139,8 @@ export function AdminIncidents() {
   )
 }
 
-const statusTone: Record<string, string> = {
-  TOURNAMENT_STATUS_ON_HOLD: 'ua-badge--warning',
-  TOURNAMENT_STATUS_RUNNING: 'ua-badge--success',
-  TOURNAMENT_STATUS_CANCELLED: 'ua-badge--neutral ua-badge--hollow',
-  TOURNAMENT_STATUS_COMPLETED: 'ua-badge--neutral',
-}
-
-type TAction = 'tournament.hold' | 'tournament.resume' | 'tournament.cancel'
+type ListTab = (typeof tabs)[number]['key']
+const tabOf = (v: string | null): ListTab => tabs.find((t) => t.key === v)?.key ?? 'running'
 
 export function AdminTournaments() {
   const gw = useGateway()
@@ -154,19 +148,30 @@ export function AdminTournaments() {
   const { refresh } = useCounts()
   const [params, setParams] = useSearchParams()
   const creating = params.has('create')
-  const [tab, setTab] = useState<(typeof tabs)[number]['key']>('running')
+  // The tab is in the URL (?tab=open), so Home's counters can open the right one.
+  const tab = tabOf(params.get('tab'))
+  // edit changes some query parameters and keeps the others.
+  const edit = (change: Record<string, string | null>) => setParams((prev) => {
+    const next = new URLSearchParams(prev)
+    for (const [k, v] of Object.entries(change)) {
+      if (v === null) next.delete(k)
+      else next.set(k, v)
+    }
+    return next
+  })
+  const setTab = (k: ListTab) => edit({ tab: k === 'running' ? null : k })
   const [list, setList] = useState<Tournament[] | null>(null)
   const [error, setError] = useState('')
-  const [act, setAct] = useState<{ t: Tournament; type: TAction } | null>(null)
-  const [reason, setReason] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [actError, setActError] = useState('')
+  const [act, setAct] = useState<{ t: Tournament; type: ControlType } | null>(null)
   const [note, setNote] = useState('')
+  // A reply for a tab the admin already left is dropped.
+  const seq = useRef(0)
 
   const read = useCallback(async () => {
+    const n = ++seq.current
     const statuses = tabs.find((t) => t.key === tab)!.statuses
     const r = await gw.request({ type: 'tournament.list', statuses, limit: 50 }).catch(() => null)
-    if (!r) return null
+    if (!r || n !== seq.current) return null
     const c = errorCode(r)
     if (c) {
       setError(failure(c))
@@ -184,49 +189,19 @@ export function AdminTournaments() {
     return gw.on('ready', () => void read())
   }, [gw, read])
 
-  const open = (t: Tournament, type: TAction) => {
-    setReason('')
-    setActError('')
-    setAct({ t, type })
-  }
-  const run = async () => {
-    if (!act) return
-    const needsReason = act.type !== 'tournament.resume'
-    setBusy(true)
-    setActError('')
-    const r = await command(gw, { type: act.type, tournament_id: act.t.tournament_id, expected_version: act.t.version, ...(needsReason ? { reason: reason.trim() } : {}) })
-    const c = r ? errorCode(r) : ''
-    if (!r || c) {
-      // A retry from the open dialog sends the version just read, not the
-      // one that was refused; the button waits for it.
-      const t = (await read())?.find((x) => x.tournament_id === act.t.tournament_id)
-      if (t) setAct((a) => (a && a.t.tournament_id === t.tournament_id ? { ...a, t } : a))
-      setActError(r ? failure(c) : 'კავშირი შეწყდა — ვამოწმებთ ტურნირის მდგომარეობას.')
-      setBusy(false)
-      return
-    }
-    setBusy(false)
-    setNote(`${act.t.name}: ${act.type === 'tournament.hold' ? 'შეჩერდა' : act.type === 'tournament.resume' ? 'გაგრძელდა' : 'გაუქმდა'}.`)
-    setAct(null)
+  // reloadOne re-reads after a refused action. The tournament may have left
+  // this tab (held, cancelled), so it is read by id, not from the list.
+  const reloadOne = async (id: string) => {
     void read()
-    refresh()
-  }
-
-  const held = act?.t.status === 'TOURNAMENT_STATUS_ON_HOLD'
-  const copy: Record<TAction, { title: string; label: string; body: string }> = {
-    'tournament.hold': { title: 'ტურნირის შეჩერება', label: 'ტურნირის შეჩერება', body: 'ტურნირი შეჩერდება და მისი მიმდინარე პარტიების საათები გაჩერდება.' },
-    'tournament.resume': { title: 'ტურნირის გაგრძელება', label: 'ტურნირის გაგრძელება', body: 'ტურნირი გაგრძელდება; შეჩერებული პარტიები იმავე დროით განახლდება.' },
-    'tournament.cancel': {
-      title: 'ტურნირის გაუქმება', label: 'ტურნირის გაუქმება',
-      body: held ? 'შეჩერებული პარტიები გაუქმდება შედეგის გარეშე და საბოლოო ცხრილი არ გამოქვეყნდება. ეს ვეღარ შეიცვლება.' : 'რეგისტრაციები გაუქმდება. ეს ვეღარ შეიცვლება.',
-    },
+    const r = await gw.request({ type: 'tournament.get', tournament_id: id }).catch(() => null)
+    return r && !errorCode(r) ? ((r.payload as Detail).tournament ?? null) : null
   }
 
   return (
     <>
       <PageHead crumbs={['ტურნირები']} title="ტურნირები" lead="მთავარი ტურნირების შექმნა და მართვა. Challenger-ს ვერიფიცირებული ორგანიზატორი ქმნის."
-        action={!creating && <button type="button" className="ua-btn ua-btn--primary" onClick={() => setParams({ create: '1' })}>ტურნირის შექმნა</button>} />
-      {creating && <CreateTournament onClose={() => setParams({})} onCreated={(t) => { setParams({}); setNote(`${t.name}: ტურნირი შეიქმნა.`); setTab('open'); refresh() }} />}
+        action={!creating && <button type="button" className="ua-btn ua-btn--primary" onClick={() => edit({ create: '1' })}>ტურნირის შექმნა</button>} />
+      {creating && <CreateTournament onClose={() => edit({ create: null })} onCreated={(t) => { edit({ create: null, tab: 'open' }); setNote(`${t.name}: ტურნირი შეიქმნა.`); refresh() }} />}
       {note && <Notice tone="success" title={note} action={<button type="button" className="ua-btn ua-btn--text ua-btn--sm" onClick={() => setNote('')}>დახურვა</button>} />}
       <Tabs label="ტურნირის სტატუსი" value={tab} onChange={setTab} tabs={tabs.map((t) => ({ key: t.key, label: t.label }))} />
       {error ? <Notice tone="danger" title={error} /> : list?.length === 0 ? <Empty title="ამ ჩანართში ტურნირი არ არის" /> : (
@@ -244,20 +219,20 @@ export function AdminTournaments() {
                 return (
                   <tr key={t.tournament_id}>
                     <td>
-                      <Link to={`/tournament/${t.tournament_id}`}>{t.name}</Link>
+                      <Link to={adminTournamentPath(t.tournament_id)}>{t.name}</Link>
                       {t.status === 'TOURNAMENT_STATUS_ON_HOLD' && t.status_reason && <div className="ua-muted ua-small">{t.status_reason}</div>}
                     </td>
                     <td>{(t.category && categories[t.category]) || '—'}{t.organizer_id ? <span className="ua-muted"> · ორგანიზატორი</span> : null}</td>
-                    <td><span className={`ua-badge ${statusTone[t.status] ?? 'ua-badge--info ua-badge--hollow'}`}>{statusLabels[t.status] ?? t.status}</span></td>
+                    <td><StatusBadge status={t.status} /></td>
                     <td className="ua-num">{poolLabel(t.time_control?.initial_ms ?? 0, t.time_control?.increment_ms ?? 0)}</td>
                     <td className="ua-num">{t.current_round ? `${t.current_round}/${t.rounds}` : t.rounds}</td>
                     <td className="ua-num">{when(t.starts_at)}</td>
                     <td className="ua-num">{t.accepted_entries ?? 0}{t.max_entries ? `/${t.max_entries}` : ''}</td>
                     <td>
                       <div className="ua-row-actions">
-                        {can.hold && <button type="button" className="ua-btn ua-btn--secondary ua-btn--sm" disabled={!online} onClick={() => open(t, 'tournament.hold')}>შეჩერება</button>}
-                        {can.resume && <button type="button" className="ua-btn ua-btn--secondary ua-btn--sm" disabled={!online} onClick={() => open(t, 'tournament.resume')}>გაგრძელება</button>}
-                        {can.cancel && <button type="button" className="ua-btn ua-btn--text ua-btn--sm ua-danger-text" disabled={!online} onClick={() => open(t, 'tournament.cancel')}>გაუქმება</button>}
+                        {can.hold && <button type="button" className="ua-btn ua-btn--secondary ua-btn--sm" disabled={!online} onClick={() => setAct({ t, type: 'tournament.hold' })}>შეჩერება</button>}
+                        {can.resume && <button type="button" className="ua-btn ua-btn--secondary ua-btn--sm" disabled={!online} onClick={() => setAct({ t, type: 'tournament.resume' })}>გაგრძელება</button>}
+                        {can.cancel && <button type="button" className="ua-btn ua-btn--text ua-btn--sm ua-danger-text" disabled={!online} onClick={() => setAct({ t, type: 'tournament.cancel' })}>გაუქმება</button>}
                       </div>
                     </td>
                   </tr>
@@ -268,12 +243,8 @@ export function AdminTournaments() {
         </div>
       )}
       {act && (
-        <Confirm title={copy[act.type].title} confirmLabel={copy[act.type].label} subject={act.t.name}
-          tone={act.type === 'tournament.resume' ? 'primary' : 'danger'} busy={busy} error={actError}
-          canConfirm={act.type === 'tournament.resume' || !!reason.trim()} onConfirm={() => void run()} onClose={() => setAct(null)}>
-          <p className="ua-small">{copy[act.type].body}</p>
-          {act.type !== 'tournament.resume' && <TextArea label="მიზეზი" value={reason} onChange={setReason} max={MaxReason} required rows={3} hint="ჩანს ტურნირის გვერდზე და აუდიტში" />}
-        </Confirm>
+        <ControlDialog t={act.t} type={act.type} reload={() => reloadOne(act.t.tournament_id)}
+          onDone={(msg) => { setAct(null); setNote(msg); void read(); refresh() }} onClose={() => setAct(null)} />
       )}
     </>
   )

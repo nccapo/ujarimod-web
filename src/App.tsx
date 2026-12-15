@@ -18,6 +18,7 @@ import { Verifications } from './admin/Verifications'
 import { UserCard, Users } from './admin/Users'
 import { Audit } from './admin/Audit'
 import { Invites } from './admin/Invites'
+import { AdminTournament } from './admin/Tournament'
 import { MyReports } from './pages/FairPlay'
 import { Leaderboard } from './pages/Player'
 import { Profile } from './pages/profile/Profile'
@@ -57,6 +58,7 @@ function AdminApp() {
         <Route path="fairplay/case/:id" element={<FairPlayCase />} />
         <Route path="incidents" element={<AdminIncidents />} />
         <Route path="tournaments" element={<AdminTournaments />} />
+        <Route path="tournaments/:id" element={<AdminTournament />} />
         <Route path="users" element={<Users />} />
         <Route path="users/:accountId" element={<UserCard />} />
         <Route path="invites" element={<Invites />} />

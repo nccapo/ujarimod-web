@@ -8,6 +8,8 @@ import {
   sameTbilisiDay,
   span,
   summarizeTournaments,
+  counterTarget,
+  listTab,
   summarizeVerifications,
   tbilisi,
   tone,
@@ -67,13 +69,27 @@ describe('tournament counters', () => {
   })
   it('counts held, running and today', () => {
     const s = summarizeTournaments([
-      { name: 'Open 100', status: 'TOURNAMENT_STATUS_ON_HOLD', starts_at: '2026-12-10T08:00:00Z' },
-      { name: 'Masters', status: 'TOURNAMENT_STATUS_RUNNING', starts_at: '2026-12-10T09:00:00Z' },
-      { name: 'Grand Slam', status: 'TOURNAMENT_STATUS_REGISTRATION_OPEN', starts_at: '2026-12-12T09:00:00Z' },
+      { tournament_id: 'a', name: 'Open 100', status: 'TOURNAMENT_STATUS_ON_HOLD', starts_at: '2026-12-10T08:00:00Z' },
+      { tournament_id: 'b', name: 'Masters', status: 'TOURNAMENT_STATUS_RUNNING', starts_at: '2026-12-10T09:00:00Z' },
+      { tournament_id: 'c', name: 'Grand Slam', status: 'TOURNAMENT_STATUS_REGISTRATION_OPEN', starts_at: '2026-12-12T09:00:00Z' },
     ], now)
     expect(s.held.map((t) => t.name)).toEqual(['Open 100'])
     expect(s.running).toBe(1)
-    expect(s.today).toBe(2)
+    expect(s.today.map((t) => t.tournament_id)).toEqual(['a', 'b'])
+  })
+  it('leads a counter to the one tournament, or to the tab that holds them all', () => {
+    const t = (tournament_id: string, status: string) => ({ tournament_id, status })
+    expect(counterTarget([t('a b', 'TOURNAMENT_STATUS_ON_HOLD')])).toBe('/admin/tournaments/a%20b')
+    expect(counterTarget([])).toBe('/admin/tournaments')
+    expect(counterTarget([t('a', 'TOURNAMENT_STATUS_ON_HOLD'), t('b', 'TOURNAMENT_STATUS_RUNNING')])).toBe('/admin/tournaments')
+    expect(counterTarget([t('a', 'TOURNAMENT_STATUS_REGISTRATION_OPEN'), t('b', 'TOURNAMENT_STATUS_REGISTRATION_OPEN')])).toBe('/admin/tournaments?tab=open')
+    expect(counterTarget([t('a', 'TOURNAMENT_STATUS_REGISTRATION_CLOSED'), t('b', 'TOURNAMENT_STATUS_REGISTRATION_OPEN')])).toBe('/admin/tournaments')
+  })
+  it('finds the list tab of a status', () => {
+    expect(listTab('TOURNAMENT_STATUS_REGISTRATION_CLOSED')).toBe('upcoming')
+    expect(listTab('TOURNAMENT_STATUS_ON_HOLD')).toBe('running')
+    expect(listTab('TOURNAMENT_STATUS_CANCELLED')).toBe('finished')
+    expect(listTab('SOMETHING_NEW')).toBe('running')
   })
 })
 

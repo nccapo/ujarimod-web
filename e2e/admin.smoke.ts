@@ -243,7 +243,7 @@ test('fair play: decide, revoke and restore a sanction, version conflict, revise
   await expect(page.getByText('ახალი რედაქცია ჩაიწერა.')).toBeVisible()
 })
 
-test('tournaments: Challenger is not offered; live removal, undo disqualification, correct result, hold, resume, cancel', async () => {
+test('tournaments: Challenger is not offered; the tournament page: live removal, undo disqualification, correct result, hold, resume, conflict, cancel', async () => {
   await page.goto('/admin/tournaments?create=1')
   const category = page.getByLabel('კატეგორია')
   await expect(category.locator('option')).toHaveText(['Open 100', 'Masters', 'Grand Slam'])
@@ -251,59 +251,108 @@ test('tournaments: Challenger is not offered; live removal, undo disqualificatio
   const refused = await ops.command({ type: 'tournament.create', name: `Adm Ch ${RUN}`, pool: { initial_ms: 180_000, increment_ms: 2_000 }, rounds: 3, starts_at: new Date(Date.now() + 600_000).toISOString(), category: 'CHALLENGER', round_pause_ms: 1000 })
   expect(refused.code).toBe('ERROR_CODE_INVALID_ARGUMENT')
   await page.getByRole('button', { name: 'დახურვა' }).click()
+  // Fair Play still offers removal by typed ids.
+  await page.goto('/admin/fairplay')
+  await page.getByRole('button', { name: 'მოხსნა ტურნირის დროს' }).click()
+  await expect(dialog().getByLabel('ტურნირის ID')).toBeVisible()
+  await dialog().getByRole('button', { name: 'უკან დაბრუნება' }).click()
 
   const ps = [await player('ta'), await player('tb'), await player('tc'), await player('td')]
+  const handleOf = (id: string) => ps.find((p) => p.id === id)!.handle
   const t = await runningTournament(ops, ps, 2)
+  const name = (await tournament(ops, t.id)).name as string
   const pairing = t.pairings.find((p: any) => p.game_id)!
   const loser = ps.find((p) => p.id === pairing.white_player_id)!
   // Round 1: White resigns on one board; the other board's game goes on.
   await resign(loser, pairing.game_id)
 
-  // Live removal of the other board's White: disqualified at once. Their game
-  // goes on (Tournament keeps it; the Gateway stops their moves).
+  // The list opens the tournament inside the panel.
+  await page.goto('/admin/tournaments')
+  await page.getByRole('row').filter({ hasText: name }).getByRole('link', { name }).click()
+  await expect(page).toHaveURL(new RegExp(`/admin/tournaments/${t.id}$`))
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
+  await expect(page.getByText('მიმდინარეობს').first()).toBeVisible()
+  const entries = page.getByRole('region', { name: 'მონაწილეები' })
+  const pairings = page.getByRole('region', { name: 'წყვილები' })
+  await expect(entries.getByRole('row')).toHaveCount(5)
+
+  // Live removal of the other board's White, from their participant row:
+  // disqualified at once (Fair Play asks Tournament).
   const other = t.pairings.find((p: any) => p.game_id && p.pairing_id !== pairing.pairing_id)!
   const cheat = other.white_player_id
-  await page.goto('/admin/fairplay')
-  await page.getByRole('button', { name: 'მოხსნა ტურნირის დროს' }).click()
-  await dialog().getByLabel('ტურნირის ID').fill(t.id)
-  await dialog().getByLabel('მოთამაშის ID').fill(cheat)
+  const cheatRow = entries.getByRole('row').filter({ hasText: handleOf(cheat) })
+  await cheatRow.getByRole('button', { name: 'მოხსნა ტურნირის დროს' }).click()
+  await expect(dialog().getByText(handleOf(cheat))).toBeVisible()
+  await expect(dialog().getByLabel('ტურნირის ID')).toHaveCount(0)
   await dialog().getByLabel('დასაბუთება').fill(`smoke ${RUN}: live removal`)
   await dialog().getByRole('button', { name: 'მოთამაშის მოხსნა' }).click()
-  await expect(dialog()).toHaveCount(0)
+  await expect(page.getByText('მოხსნის გადაწყვეტილება ჩაიწერა')).toBeVisible()
+  await expect(cheatRow).toContainText('დისკვალიფიცირებული', { timeout: 30_000 })
 
-  // Undo the disqualification on the tournament page.
-  await page.goto(`/tournament/${t.id}`)
-  await page.getByRole('button', { name: 'დისკვალიფიკაციის გაუქმება' }).first().click()
-  await dialog().getByLabel(/მიზეზი/).fill(`smoke ${RUN}: reinstate`)
+  // Undo the disqualification on the same row.
+  await cheatRow.getByRole('button', { name: 'დისკვალიფიკაციის გაუქმება' }).click()
+  await expect(dialog().getByRole('button', { name: 'დისკვალიფიკაციის გაუქმება' })).toBeDisabled()
+  await reason(`smoke ${RUN}: reinstate`)
   await submit('დისკვალიფიკაციის გაუქმება', page.getByText('დისკვალიფიკაცია გაუქმდა; ცხრილი განახლდება.'))
+  await expect(cheatRow).toContainText('მონაწილე')
   // The other board ends too, so round 1 can close.
   await resign(ps.find((p) => p.id === other.black_player_id)!, other.game_id)
 
   // Correct the resigned game's result once round 1 has closed.
   await until('round 1 to close', async () => ((await tournament(ops, t.id))?.current_round ?? 0) >= 2, 60_000, 1000)
   await page.reload()
-  await page.getByRole('tablist', { name: 'ტური' }).getByRole('tab', { name: '1' }).click()
-  await page.getByRole('button', { name: 'შედეგის შესწორება' }).first().click()
-  await dialog().getByLabel(/მიზეზი/).fill(`smoke ${RUN}: arbiter error`)
+  await page.getByRole('tablist', { name: 'ტური' }).getByRole('tab', { name: 'ტური 1' }).click()
+  const board = pairings.getByRole('row').filter({ hasText: loser.handle })
+  await board.getByRole('button', { name: 'შედეგის შესწორება' }).click()
+  await expect(dialog().getByText('ახლანდელი შედეგი: 0–1')).toBeVisible()
+  await dialog().getByLabel(/ახალი შედეგი/).selectOption('DRAW')
+  await reason(`smoke ${RUN}: arbiter error`)
   await submit('შედეგის შესწორება', page.getByText('შედეგი შესწორდა; ცხრილი გადაითვლება.'))
+  await expect(board).toContainText('½–½')
+  await expect(board).toContainText('შესწორებული')
+  await expect(board).toContainText(`თავდაპირველად 0–1 · smoke ${RUN}: arbiter error`)
+  await expect(page.getByRole('region', { name: /ცხრილი/ }).getByRole('row')).toHaveCount(5)
 
-  // Hold, resume and cancel from the admin list.
-  await page.goto('/admin/tournaments')
-  const name = (await tournament(ops, t.id)).name
-  const row = page.getByRole('row').filter({ hasText: name })
-  await row.getByRole('button', { name: 'შეჩერება' }).click()
+  // The public page keeps the badge, has no admin buttons and links here.
+  await page.goto(`/tournament/${t.id}`)
+  await page.getByRole('tablist', { name: 'ტური' }).getByRole('tab', { name: '1', exact: true }).click()
+  await expect(page.getByText(/შესწორებული \(თავდაპირველად 0–1\)/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'შედეგის შესწორება' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'შეჩერება' })).toHaveCount(0)
+  await page.getByRole('link', { name: /ადმინისტრირება ადმინ პანელში/ }).click()
+  await expect(page).toHaveURL(new RegExp(`/admin/tournaments/${t.id}$`))
+
+  // Hold from the page head: the banner shows the reason.
+  await page.getByRole('button', { name: 'შეჩერება', exact: true }).click()
   await reason(`smoke ${RUN}: hold`)
-  await submit('ტურნირის შეჩერება', row.getByText('შეჩერებულია'))
+  await submit('ტურნირის შეჩერება', page.getByText(`ტურნირი შეჩერებულია: smoke ${RUN}: hold`))
   // The reinstated player takes part again, so the hold reaches their inbox.
   const reinstated = ps.find((p) => p.id === cheat)!
   await until('the reinstated player\'s pause notice', async () =>
     ((await reinstated.query({ type: 'notification.inbox', limit: 20 })).payload?.items ?? [])
       .some((i: any) => i.topic === 'TOPIC_TOURNAMENT_PAUSED' && i.params?.tournament_id === t.id), 20_000, 500)
-  await row.getByRole('button', { name: 'გაგრძელება' }).click()
-  await submit('ტურნირის გაგრძელება', row.getByText('მიმდინარეობს'))
+  // Home's held counter opens this page when it is the only held tournament.
+  const held = ((await ops.query({ type: 'tournament.list', statuses: ['ON_HOLD'], limit: 50 })).payload.tournaments ?? []) as any[]
+  if (held.length === 1) {
+    await page.goto('/admin')
+    await expect(page.getByRole('link', { name: /შეჩერებული ტურნირები/ })).toHaveAttribute('href', `/admin/tournaments/${t.id}`)
+    await page.getByRole('link', { name: /შეჩერებული ტურნირები/ }).click()
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
+  } else {
+    await page.goto('/admin')
+    await expect(page.getByRole('link', { name: /შეჩერებული ტურნირები/ })).toHaveAttribute('href', '/admin/tournaments')
+    await page.goto(`/admin/tournaments/${t.id}`)
+  }
+
+  // Resume takes no reason (Tournament's resume has none).
+  await page.getByRole('button', { name: 'გაგრძელება', exact: true }).click()
+  await expect(dialog().getByLabel(/მიზეზი/)).toHaveCount(0)
+  await submit('ტურნირის გაგრძელება', page.getByText(`${name}: გაგრძელდა.`))
+  await expect(page.getByText(/ტურნირი შეჩერებულია/)).toHaveCount(0)
+
   // Another admin holds and resumes while this dialog is open: the first try
   // shows the conflict, the second sends the version just read.
-  await row.getByRole('button', { name: 'შეჩერება' }).click()
+  await page.getByRole('button', { name: 'შეჩერება', exact: true }).click()
   await reason(`smoke ${RUN}: hold to cancel`)
   for (const type of ['tournament.hold', 'tournament.resume']) {
     const { version } = await tournament(ops, t.id)
@@ -313,11 +362,19 @@ test('tournaments: Challenger is not offered; live removal, undo disqualificatio
   await dialog().getByRole('button', { name: 'ტურნირის შეჩერება' }).click()
   await expect(dialog().getByText(/ტურნირი ამასობაში შეიცვალა/)).toBeVisible()
   await dialog().getByRole('button', { name: 'ტურნირის შეჩერება' }).click()
+  await expect(page.getByText(`ტურნირი შეჩერებულია: smoke ${RUN}: hold to cancel`)).toBeVisible()
+
+  // Cancel from the list row, with the same dialog.
+  await page.goto('/admin/tournaments')
+  const row = page.getByRole('row').filter({ hasText: name })
   await expect(row.getByText('შეჩერებულია')).toBeVisible()
   await row.getByRole('button', { name: 'გაუქმება' }).click()
   await reason(`smoke ${RUN}: cancel`)
   await submit('ტურნირის გაუქმება', page.getByText(`${name}: გაუქმდა.`))
   await until('the tournament to be cancelled', async () => (await tournament(ops, t.id))?.status === 'TOURNAMENT_STATUS_CANCELLED', 20_000)
+  await page.goto(`/admin/tournaments/${t.id}`)
+  await expect(page.getByText(`ტურნირი გაუქმდა: smoke ${RUN}: cancel`)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'გაუქმება', exact: true })).toHaveCount(0)
   ps.forEach((p) => p.close())
 })
 
