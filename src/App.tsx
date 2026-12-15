@@ -17,6 +17,7 @@ import { FairPlayCase, FairPlayCases } from './admin/FairPlay'
 import { Verifications } from './admin/Verifications'
 import { UserCard, Users } from './admin/Users'
 import { Audit } from './admin/Audit'
+import { Invites } from './admin/Invites'
 import { MyReports } from './pages/FairPlay'
 import { Leaderboard } from './pages/Player'
 import { Profile } from './pages/profile/Profile'
@@ -58,6 +59,7 @@ function AdminApp() {
         <Route path="tournaments" element={<AdminTournaments />} />
         <Route path="users" element={<Users />} />
         <Route path="users/:accountId" element={<UserCard />} />
+        <Route path="invites" element={<Invites />} />
         <Route path="audit" element={<Audit />} />
         <Route path="*" element={<p className="ua-muted">გვერდი ვერ მოიძებნა.</p>} />
       </Route>

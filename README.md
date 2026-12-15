@@ -28,7 +28,7 @@ npm test           # unit tests (vitest)
 npm run build      # typecheck + production bundle in dist/
 ```
 
-**Admin smoke test** (Playwright, `e2e/admin.smoke.ts`): signs an admin in with TOTP in a real browser and walks the admin panel — users (search, suspend/restore, admin role, TOTP enroll/reset, own-card lock), audit filters and CSV, Organizer verifications, Fair Play (decision, sanction revoke/restore, a version conflict, revision, live removal), tournaments (no Challenger for admins, undo disqualification, result correction, hold/resume/cancel with a conflict), incidents (pause/resume, two-step Friendly cancel) and an account closure rendered as a deleted player. It needs the isolated end-to-end stack from the Bible, never the dev stack (it makes accounts and grants admin roles):
+**Admin smoke test** (Playwright, `e2e/admin.smoke.ts`): signs an admin in with TOTP in a real browser and walks the admin panel — users (search, suspend/restore, admin role, TOTP enroll/reset, own-card lock), invitations (create, the code shown once, revoke, audited), audit filters and CSV, Organizer verifications, Fair Play (decision, sanction revoke/restore, a version conflict, revision, live removal), tournaments (no Challenger for admins, undo disqualification, result correction, hold/resume/cancel with a conflict), incidents (pause/resume, two-step Friendly cancel) and an account closure rendered as a deleted player. It needs the isolated end-to-end stack from the Bible, never the dev stack (it makes accounts and grants admin roles):
 
 ```bash
 UJR_PLATFORM_DIR=<folder with the service repos> ../ujarimod/dev/e2e/stack.sh up   # web :8188, Mailpit :8126, admin TOTP on

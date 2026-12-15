@@ -115,6 +115,7 @@ function Shell({ children, counts }: { children: ReactNode; counts: Counts }) {
             <NavLink to="/admin/tournaments" className="ua-nav-item"><span>ტურნირები</span></NavLink>
             <div className="ua-nav-sep" />
             <NavLink to="/admin/users" className="ua-nav-item"><span>მომხმარებლები</span></NavLink>
+            <NavLink to="/admin/invites" className="ua-nav-item"><span>მოწვევები</span></NavLink>
             <NavLink to="/admin/audit" className="ua-nav-item"><span>აუდიტი</span></NavLink>
           </nav>
           <div className="ua-sidebar-foot">

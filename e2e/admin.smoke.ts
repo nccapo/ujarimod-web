@@ -105,6 +105,44 @@ test('users: an admin cannot act on their own card', async () => {
   }
 })
 
+test('invitations: create, the code shown once, revoke, audited', async () => {
+  const who = `smoke ${RUN} invite`
+  await page.goto('/admin/invites')
+  await expect(page.getByRole('heading', { name: 'მოწვევები', level: 1 })).toBeVisible()
+  await page.getByRole('button', { name: 'ახალი მოწვევა' }).click()
+  const create = page.getByRole('button', { name: 'მოწვევის შექმნა' })
+  await expect(create).toBeDisabled()
+  await page.getByLabel(/ვისთვისაა/).fill(who)
+  await page.getByLabel(/რამდენი რეგისტრაცია/).fill('2')
+  await page.getByLabel(/^ვადა/).selectOption('168')
+  await page.getByLabel(/მიზეზი/).fill(`smoke ${RUN}: invite`)
+  await create.click()
+
+  // The code once, then gone.
+  await expect(page.getByRole('heading', { name: `მოწვევის კოდი · ${who}` })).toBeVisible()
+  const code = (await page.getByLabel('მოწვევის კოდი', { exact: true }).textContent()) ?? ''
+  expect(code).toMatch(/^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){3}$/)
+  const row = page.locator('tbody tr').filter({ hasText: who })
+  await expect(row).toContainText('აქტიური')
+  await expect(row).toContainText('0 / 2')
+  await page.getByRole('button', { name: 'დასრულება' }).click()
+  await expect(page.getByText(code)).toHaveCount(0)
+
+  // Revoke: off the active tab, on the revoked one.
+  await row.getByRole('button', { name: 'გაუქმება' }).click()
+  await expect(dialog().getByRole('button', { name: 'მოწვევის გაუქმება' })).toBeDisabled()
+  await reason(`smoke ${RUN}: revoke invite`)
+  await dialog().getByRole('button', { name: 'მოწვევის გაუქმება' }).click()
+  await expect(page.getByText(`მოწვევა გაუქმდა: ${who}`)).toBeVisible()
+  await expect(row).toHaveCount(0)
+  await page.getByRole('tab', { name: 'გაუქმებული' }).click()
+  await expect(page).toHaveURL(/status=REVOKED/)
+  await expect(page.locator('tbody tr').filter({ hasText: who })).toContainText('გაუქმებული')
+
+  await page.goto('/admin/audit?action=invite-revoked')
+  await expect(page.locator('tbody tr').filter({ hasText: `smoke ${RUN}: revoke invite` })).toHaveCount(1)
+})
+
 test('audit: filters and CSV export', async () => {
   await page.goto('/admin/audit')
   await expect(page.getByRole('heading', { name: 'აუდიტი', level: 1 })).toBeVisible()
