@@ -256,6 +256,11 @@ test('tournaments: Challenger is not offered; live removal, undo disqualificatio
   await row.getByRole('button', { name: 'შეჩერება' }).click()
   await reason(`smoke ${RUN}: hold`)
   await submit('ტურნირის შეჩერება', row.getByText('შეჩერებულია'))
+  // The reinstated player takes part again, so the hold reaches their inbox.
+  const reinstated = ps.find((p) => p.id === cheat)!
+  await until('the reinstated player\'s pause notice', async () =>
+    ((await reinstated.query({ type: 'notification.inbox', limit: 20 })).payload?.items ?? [])
+      .some((i: any) => i.topic === 'TOPIC_TOURNAMENT_PAUSED' && i.params?.tournament_id === t.id), 20_000, 500)
   await row.getByRole('button', { name: 'გაგრძელება' }).click()
   await submit('ტურნირის გაგრძელება', row.getByText('მიმდინარეობს'))
   // Another admin holds and resumes while this dialog is open: the first try
