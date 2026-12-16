@@ -12,6 +12,7 @@ import {
   listTab,
   summarizeVerifications,
   tbilisi,
+  tbilisiDated,
   tone,
 } from './model'
 
@@ -58,6 +59,10 @@ describe('Tbilisi time', () => {
   it('prints a Georgian month in Tbilisi time', () => {
     expect(tbilisi(now)).toBe('10 დეკ, 15:03')
     expect(tbilisi(Date.parse('2026-12-31T21:05:00Z'))).toBe('1 იან, 01:05')
+  })
+  it('prints the year for tournament dates, by the Tbilisi calendar', () => {
+    expect(tbilisiDated(now)).toBe('10 დეკ 2026, 15:03')
+    expect(tbilisiDated(Date.parse('2026-12-31T21:05:00Z'))).toBe('1 იან 2027, 01:05')
   })
 })
 

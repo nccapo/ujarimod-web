@@ -44,6 +44,16 @@ export function recent(stored: string | null): Pool[] {
   return keys.map(byKey).filter((p): p is Pool => !!p).slice(0, 3)
 }
 
+/**
+ * shortestFirst puts pools in the approved list's order, shortest to longest,
+ * so the time buttons stay where the player's finger expects them; the last
+ * choice is shown by the selected highlight, never by moving to the front.
+ */
+export function shortestFirst(list: Pool[]): Pool[] {
+  const at = (p: Pool) => pools.findIndex((q) => poolKey(q) === poolKey(p))
+  return [...list].sort((a, b) => at(a) - at(b))
+}
+
 function read(key: string): string | null {
   try {
     return localStorage.getItem(key)
@@ -59,7 +69,10 @@ function write(key: string, v: string) {
   }
 }
 
+/** storedRecent is the recent list, newest first: [0] is the last choice. */
 export const storedRecent = () => recent(read(RECENT_KEY))
+/** storedShelf is the recent list for the time buttons, shortest first. */
+export const storedShelf = () => shortestFirst(storedRecent())
 export function storeRecent(p: Pool) {
   write(RECENT_KEY, JSON.stringify(remember(storedRecent().map(poolKey), poolKey(p))))
 }

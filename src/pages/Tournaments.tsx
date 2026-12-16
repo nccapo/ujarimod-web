@@ -24,10 +24,14 @@ import {
   type Detail,
   type Tournament,
 } from '../lib/tournament'
-import { holdText } from '../lib/incident'
+import { holdNotice, playerReason } from '../lib/tournamentReason'
 import { useTournament } from '../lib/useTournament'
+import { tbilisiDated } from '../admin/model'
+import './tournaments.css'
 
-const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('ka-GE', { dateStyle: 'medium', timeStyle: 'short' }) : '—')
+// Tbilisi time with Georgian month names spelled out ("3 ნოე, 19:56"): a
+// browser without Georgian locale data prints 'ka-GE' dates in English.
+const when = (iso?: string) => (iso ? tbilisiDated(Date.parse(iso)) : '—')
 const control = (t: Tournament) => poolLabel(t.time_control?.initial_ms ?? 0, t.time_control?.increment_ms ?? 0)
 
 /** remember keeps the seat of a tournament game for the board page. */
@@ -67,7 +71,8 @@ export function TournamentGameBanner() {
     setHeld('')
     if (!tid) return
     void gw.request({ type: 'tournament.get', tournament_id: tid }).then((r) => {
-      setHeld(holdText((r.payload as Detail | undefined)?.tournament))
+      const t = (r.payload as Detail | undefined)?.tournament
+      setHeld(t?.status === 'TOURNAMENT_STATUS_ON_HOLD' ? (playerReason(t)?.text ?? '') : '')
     }).catch(() => undefined)
   }, [gw, tid])
   if (games.length === 0) return null
@@ -116,7 +121,7 @@ export function Tournaments() {
       ) : list === null ? (
         <p className="muted">იტვირთება…</p>
       ) : list.length === 0 ? (
-        <p className="muted">ამ ჩანართში ტურნირი არ არის.</p>
+        <EmptyTab tab={tab} onOpenTab={() => setTab('open')} />
       ) : (
         <table>
           <thead>
@@ -127,7 +132,13 @@ export function Tournaments() {
               <tr key={t.tournament_id}>
                 <td>
                   <Link to={`/tournament/${t.tournament_id}`}>{t.name}</Link>
-                  {t.status !== 'TOURNAMENT_STATUS_REGISTRATION_OPEN' && <span className="muted small"> · {statusLabels[t.status] ?? t.status}</span>}
+                  {t.status === 'TOURNAMENT_STATUS_ON_HOLD' ? (
+                    <> <span className="tag hold-tag" title={playerReason(t)?.text}>შეჩერებულია</span></>
+                  ) : (
+                    !['TOURNAMENT_STATUS_REGISTRATION_OPEN', 'TOURNAMENT_STATUS_RUNNING'].includes(t.status) && (
+                      <span className="muted small"> · {statusLabels[t.status] ?? t.status}</span>
+                    )
+                  )}
                 </td>
                 <td>{control(t)}</td>
                 <td>{t.current_round ? `${t.current_round}/${t.rounds}` : t.rounds}</td>
@@ -139,6 +150,37 @@ export function Tournaments() {
         </table>
       )}
       {me?.roles?.includes('admin') && <p className="muted"><Link to="/admin/tournaments?create=1">ტურნირის შექმნა</Link> — ადმინ პანელში.</p>}
+    </div>
+  )
+}
+
+type TabKey = (typeof tabs)[number]['key']
+
+/** What each list tab holds, said when it is empty. */
+const tabHelp: Record<TabKey, string> = {
+  open: 'აქ ჩანს ტურნირები, რომლებზეც ახლა შეგიძლია დარეგისტრირდე — რეგისტრაცია დაწყებამდე 15 წუთით ადრე იხურება. ახლა ასეთი ტურნირი არ არის.',
+  upcoming: 'აქ ჩანს ტურნირები, რომელთა რეგისტრაცია დაიხურა და დაწყებამდე 15 წუთზე ნაკლები რჩება. ახლა ასეთი ტურნირი არ არის.',
+  running: 'აქ ჩანს მიმდინარე და დროებით შეჩერებული ტურნირები — მათი წყვილები და ცხრილი. ახლა ასეთი ტურნირი არ არის.',
+  finished: 'აქ ჩანს დასრულებული და გაუქმებული ტურნირები და მათი საბოლოო ცხრილები. ჯერ ასეთი ტურნირი არ არის.',
+}
+
+/**
+ * EmptyTab says what an empty tab will hold and where tournaments come
+ * from. Notification does not announce new tournaments (it only writes to a
+ * tournament's own participants), so it points to the rules' calendar
+ * section instead of promising a notice.
+ */
+function EmptyTab({ tab, onOpenTab }: { tab: TabKey; onOpenTab: () => void }) {
+  return (
+    <div className="empty-tab">
+      <p>{tabHelp[tab]}</p>
+      <p className="muted">
+        ტურნირები სეზონის კალენდრით ცხადდება და რეგისტრაციის გახსნისას „რეგისტრაცია ღიაა“ ჩანართში ჩნდება — იხილე{' '}
+        <Link to="/rules#calendar">წესები: კალენდარი და ფორმატი</Link>.
+      </p>
+      {tab !== 'open' && (
+        <button type="button" className="secondary" onClick={onOpenTab}>„რეგისტრაცია ღიაა“ ჩანართის ნახვა</button>
+      )}
     </div>
   )
 }
@@ -189,6 +231,8 @@ export function TournamentPage() {
   const entries = byPairingNumber(detail.entries)
   const rounds = detail.rounds ?? []
   const shown = pairings?.round?.number ?? t.current_round ?? 0
+  const held = holdNotice(t)
+  const reason = t.status === 'TOURNAMENT_STATUS_CANCELLED' ? playerReason(t)?.text : undefined
 
   return (
     <div className="tournament">
@@ -198,14 +242,15 @@ export function TournamentPage() {
         <p className="muted">{categories[t.category]}{t.series_id ? ` · სერია ${t.series_id}` : ''}</p>
       )}
       <div className="stats">
-        <div className="stat"><span className="label">სტატუსი</span><span className="value small-value">{statusLabels[t.status] ?? t.status}</span>{t.status_reason && <span className="muted small">{t.status_reason}</span>}</div>
+        {/* status_reason is operator text: a held tournament is explained in the banner below, a cancelled one here. */}
+        <div className="stat status-stat"><span className="label">სტატუსი</span><span className="value small-value">{statusLabels[t.status] ?? '—'}</span>{reason && <span className="muted small">{reason}</span>}</div>
         <div className="stat"><span className="label">კონტროლი</span><span className="value">{control(t)}</span></div>
         <div className="stat"><span className="label">ტური</span><span className="value">{t.current_round ? `${t.current_round}/${t.rounds}` : t.rounds}</span><span className="muted small">{engineLabel(t.pairing_engine)}</span></div>
-        <div className="stat"><span className="label">დაწყება</span><span className="value small-value">{when(t.starts_at)}</span><span className="muted small">რეგისტრაცია {when(t.registration_closes_at)}-მდე</span></div>
+        <div className="stat date-stat"><span className="label">დაწყება</span><span className="value small-value">{when(t.starts_at)}</span><span className="muted small">რეგისტრაცია {when(t.registration_closes_at)}-მდე</span></div>
         <div className="stat"><span className="label">მონაწილე</span><span className="value">{t.accepted_entries ?? 0}{t.max_entries ? `/${t.max_entries}` : ''}</span>{t.organizer_id && <span className="muted small">Challenger · ორგანიზატორი {who(t.organizer_id)}{t.min_entries ? ` · მინ. ${t.min_entries}` : ''}</span>}</div>
       </div>
 
-      {holdText(t) && <div className="banner paused-banner" role="status">{holdText(t)} მიმდინარე პარტიები შეჩერებულია და გაგრძელდება იმავე პოზიციით და დროით.</div>}
+      {held && <div className="banner paused-banner" role="status">{held}</div>}
       {/* The admin's actions live in the panel only (admin-design-brief.md §5). */}
       {admin && <p className="muted small"><Link to={adminTournamentPath(t.tournament_id)}>ადმინისტრირება ადმინ პანელში →</Link></p>}
 

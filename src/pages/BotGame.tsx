@@ -20,6 +20,7 @@ import {
   type SideChoice,
 } from '../lib/bot'
 import { endMood, moodOf, pick, type Mood } from '../lib/botQuotes'
+import { clearGame, saveGame, storedGame, type SavedGame } from '../lib/botSave'
 import { castleTarget, checkOf, destsOf, isPromotion, turnOf, type PromotionRole } from '../lib/cg'
 import { EngineController, type EngineState, type WorkerLike } from '../lib/engine/controller'
 import { BoardView, Ground } from '../lib/Ground'
@@ -28,6 +29,7 @@ import { glyphs, material } from '../lib/material'
 import { toPGN } from '../lib/pgn'
 import { PromotionPicker } from '../lib/PromotionPicker'
 import { useSession } from '../lib/session'
+import { MoveList } from '../components/MoveList'
 import { IconAnalysis, IconDownload, IconFlag, IconFlip, IconHalf, IconMedal, IconPlay, IconPrev, IconReview } from '../shell/icons'
 import { Panel, Stage, type Seat } from '../shell/Stage'
 import { AnalysisBoard } from './Analysis'
@@ -37,9 +39,11 @@ import './analysis.css'
 import './bot.css'
 
 // /play/bot: a game against ჯავახა, Stockfish in this browser. Nothing is
-// sent to the platform: the game is unrated, unstored, and ends with the
-// page (like analysis, browser-analysis §0). The engine loads when the
-// player starts a game, which is the request for it (§6).
+// sent to the platform: the game is unrated (like analysis, browser-analysis
+// §0). A game in progress is kept in this browser's localStorage (botSave)
+// so that leaving the page does not lose it; coming back offers to carry
+// on. The engine loads when the player starts or resumes a game, which is
+// the request for it (§6).
 
 const ENGINE_DIR = '/engine/stockfish-19.0.2'
 const ENGINE_URL = `${ENGINE_DIR}/stockfish-19-lite-single.js`
@@ -70,6 +74,8 @@ export function BotGame() {
   const { me } = useSession()
   const [setup, setSetup] = useState<Setup>(loadSetup)
   const [game, setGame] = useState<Live | null>(null)
+  // A game left unfinished in this browser, offered before the level picker.
+  const [pending, setPending] = useState<SavedGame | null>(() => storedGame())
   const [flipped, setFlipped] = useState(false)
   const [promoting, setPromoting] = useState<{ from: string; to: string } | null>(null)
   const [resigning, setResigning] = useState(false)
@@ -124,10 +130,29 @@ export function BotGame() {
     localStorage.setItem(SETUP_KEY, JSON.stringify(setup))
   }, [setup])
 
+  // Keep the game in this browser on every move; forget it once it is over.
+  useEffect(() => {
+    if (!game) return
+    if (game.over) clearGame()
+    else saveGame({ level: game.level, me: game.me, moves: game.moves, started: game.started })
+  }, [game])
+
+  // Closing or reloading the tab mid-game: let the browser ask first.
+  const inProgress = !!game && !game.over && game.moves.length > 0
+  useEffect(() => {
+    if (!inProgress) return
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [inProgress])
+
   const moves = game?.moves ?? []
   const fen = moves.length ? moves[moves.length - 1].fen : START
   const turn = turnOf(fen)
-  const level = levelOf(game?.level ?? setup.level)
+  const level = levelOf(game?.level ?? pending?.level ?? setup.level)
   const key = game ? `${game.id}:${moves.length}` : ''
   const botTurn = !!game && !game.over && turn !== game.me
   const engineUp = engine === 'ready' || engine === 'searching' || engine === 'stopping'
@@ -163,9 +188,10 @@ export function BotGame() {
     return () => clearTimeout(t)
   }, [reply, key, botTurn])
 
-  const start = (s: Setup = setup) => {
+  const begin = (g: Omit<Live, 'id'>) => {
     seq.current++
-    setGame({ id: seq.current, me: pickSide(s.side), level: s.level, moves: [], over: null, started: new Date() })
+    setGame({ ...g, id: seq.current })
+    setPending(null)
     setFlipped(false)
     setPromoting(null)
     setResigning(false)
@@ -176,8 +202,17 @@ export function BotGame() {
     asked.current = null
     turnFrom.current = Date.now()
     playerMs.current = 0
-    speak('start')
     void ctl.current?.start()
+  }
+  const start = (s: Setup = setup) => {
+    begin({ me: pickSide(s.side), level: s.level, moves: [], over: null, started: new Date() })
+    speak('start')
+  }
+  // Carry on exactly where it was left: if it was ჯავახა's turn, he moves next.
+  const resume = (g: SavedGame) => begin({ me: g.me, level: g.level, moves: g.moves, over: null, started: g.started })
+  const discard = () => {
+    clearGame()
+    setPending(null)
   }
 
   const myTurn = !!game && !game.over && turn === game.me
@@ -199,7 +234,7 @@ export function BotGame() {
   const moveRef = useRef(onBoardMove)
   moveRef.current = onBoardMove
 
-  const mine: Side = game?.me ?? (setup.side === 'black' ? 'black' : 'white')
+  const mine: Side = game?.me ?? pending?.me ?? (setup.side === 'black' ? 'black' : 'white')
   const orientation: Side = flipped ? (mine === 'white' ? 'black' : 'white') : mine
   const dests = useMemo(() => (myTurn ? destsOf(fen) : new Map()), [myTurn, fen])
   const lastUci = moves.length ? moves[moves.length - 1].uci : ''
@@ -221,11 +256,6 @@ export function BotGame() {
     }),
     [fen, orientation, turn, lastUci, myTurn, mine, dests],
   )
-
-  // Keep the newest move in view.
-  useEffect(() => {
-    document.querySelector('.bt-moves li:last-child')?.scrollIntoView({ block: 'nearest' })
-  }, [moves.length])
 
   const handle = me?.handle ?? 'შენ'
   const local = { white: mine === 'white' ? handle : BOT.name, black: mine === 'black' ? handle : BOT.name, event: `Chessing vs Javakha (Stockfish 19 lite, level ${level.level})`, botImage: BOT.image }
@@ -266,6 +296,18 @@ export function BotGame() {
     a.download = `chessing_vs_javakha_level${level.level}_${rec.started_at?.slice(0, 10) ?? ''}.pgn`
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  if (!game && pending) {
+    const last = pending.moves[pending.moves.length - 1]
+    return (
+      <Stage
+        top={seatOf(top)}
+        bottom={seatOf(top === 'white' ? 'black' : 'white')}
+        board={<BoardView fen={last.fen} orientation={orientation} lastMove={[last.uci.slice(0, 2), last.uci.slice(2, 4)] as Key[]} animate={false} />}
+        panel={<ResumePanel saved={pending} onResume={() => resume(pending)} onDiscard={discard} />}
+      />
+    )
   }
 
   if (!game) {
@@ -392,7 +434,7 @@ export function BotGame() {
                 {resigning && <p className="pn-muted">დააჭირე „დაადასტურე“-ს დანებებისთვის.</p>}
               </>
             )}
-            <MoveList moves={moves} />
+            <MoveList moves={moves.map((m, i) => ({ ply: i + 1, san: m.san }))} ply={moves.length} />
             <div className="gm-tools">
               <button type="button" className="gm-tool" onClick={() => setFlipped((f) => !f)} title="დაფის შემობრუნება" aria-label="დაფის შემობრუნება">
                 <IconFlip size={20} />
@@ -408,9 +450,45 @@ export function BotGame() {
 function EngineNote() {
   return (
     <p className="an-note">
-      პარტია შენს ბრაუზერში მიმდინარეობს: რეიტინგზე არ მოქმედებს და არსად ინახება.{' '}
+      პარტია ინახება მხოლოდ ამ ბრაუზერში და რეიტინგზე არ მოქმედებს.{' '}
       <a href={`${ENGINE_DIR}/SOURCE.txt`} target="_blank" rel="noreferrer">Stockfish 19 lite · GPL-3.0</a>
     </p>
+  )
+}
+
+function ResumePanel({ saved, onResume, onDiscard }: { saved: SavedGame; onResume: () => void; onDiscard: () => void }) {
+  const level = levelOf(saved.level)
+  const n = saved.moves.length
+  const myTurn = turnOf(saved.moves[n - 1].fen) === saved.me
+  return (
+    <Panel
+      title={BOT.name}
+      chips={
+        <>
+          <span className="sh-chip">დონე {level.level}</span>
+          <span className="sh-chip"><span className={`sh-chip-dot is-${saved.me}`} />{sideName(saved.me)}</span>
+          <span className="sh-chip">რეიტინგის გარეშე</span>
+        </>
+      }
+      footer={<EngineNote />}
+    >
+      <div className="gm">
+        <div className="gm-status is-turn" role="status">
+          <span className="sh-tile"><IconPlay size={20} /></span>
+          <span className="gm-status-text">
+            <b>დაუმთავრებელი პარტია</b>
+            <small>სვლა #{Math.floor(n / 2) + 1} · {myTurn ? 'შენი სვლაა' : 'ბოტის სვლაა'}</small>
+          </span>
+        </div>
+        <button type="button" className="sh-btn sh-btn-primary sh-btn-lg sh-btn-block" onClick={onResume} disabled={!supported()}>
+          გაგრძელება
+        </button>
+        <button type="button" className="sh-btn sh-btn-glass sh-btn-lg sh-btn-block" onClick={onDiscard}>
+          ახალი პარტია
+        </button>
+        {!supported() && <p className="pn-muted">ამ ბრაუზერში ძრავი ვერ ეშვება.</p>}
+      </div>
+    </Panel>
   )
 }
 
@@ -471,23 +549,5 @@ function SetupPanel({ setup, onChange, onStart }: { setup: Setup; onChange: (s: 
         {!supported() && <p className="pn-muted">ამ ბრაუზერში ძრავი ვერ ეშვება.</p>}
       </div>
     </Panel>
-  )
-}
-
-/** MoveList is the game's moves in numbered pairs. */
-function MoveList({ moves }: { moves: Played[] }) {
-  const rows: [Played, Played | undefined][] = []
-  for (let i = 0; i < moves.length; i += 2) rows.push([moves[i], moves[i + 1]])
-  return (
-    <ol className="bt-moves" aria-label="სვლები">
-      {rows.length === 0 && <li className="bt-empty">სვლა ჯერ არ გაკეთებულა.</li>}
-      {rows.map(([w, b], i) => (
-        <li key={i}>
-          <span className="bt-num">{i + 1}.</span>
-          <span className={i * 2 === moves.length - 1 ? 'is-last' : ''}>{w.san}</span>
-          <span className={i * 2 + 1 === moves.length - 1 ? 'is-last' : ''}>{b?.san ?? ''}</span>
-        </li>
-      ))}
-    </ol>
   )
 }

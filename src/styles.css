@@ -1,7 +1,8 @@
 /* BPG Banner Caps (BPG-InfoTech, 2009, "Free font from BPG-InfoTech") is
-   the font for all text, player pages and admin alike; the font variables in
-   tokens.css and shell.css name it first. It has one weight, so bold text is
-   drawn bolder by the browser. */
+   the display face: titles, buttons, the sidebar links and the clocks
+   (--sh-display / --font-display). It is all capitals, so running text uses
+   Noto Sans Georgian and numbers JetBrains Mono (index.html loads both). It
+   has one weight, so bold text is drawn bolder by the browser. */
 @font-face {
   font-family: 'BPG Banner Caps';
   src: url('./assets/fonts/bpg-banner-caps.ttf') format('truetype');

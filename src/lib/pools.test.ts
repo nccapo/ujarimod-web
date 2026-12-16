@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byKey, groups, poolKey, recent, remember, timeName } from './pools'
+import { byKey, groups, poolKey, recent, remember, shortestFirst, timeName } from './pools'
 
 describe('pools', () => {
   it('names a control with and without increment', () => {
@@ -22,5 +22,15 @@ describe('pools', () => {
     expect(recent('["60000+0","999+1"]').map(poolKey)).toEqual(['60000+0', '180000+2000', '300000+0'])
     expect(recent('not json').length).toBe(3)
     expect(byKey('nope')).toBeUndefined()
+  })
+
+  it('shows the recent pools shortest first, whatever was played last', () => {
+    // Picking 5 წთ must not move it under the finger that used to tap 3 + 2.
+    const shelf = (stored: string[]) => shortestFirst(recent(JSON.stringify(stored))).map(timeName)
+    expect(shelf(['180000+2000', '300000+0', '600000+0'])).toEqual(['3 + 2', '5 წთ', '10 წთ'])
+    expect(shelf(['300000+0', '180000+2000', '600000+0'])).toEqual(['3 + 2', '5 წთ', '10 წთ'])
+    expect(shelf(['1800000+0', '60000+0', '300000+3000'])).toEqual(['1 წთ', '5 + 3', '30 წთ'])
+    // The newest choice is still first in the stored list, for the highlight.
+    expect(recent('["300000+0","180000+2000"]')[0]).toEqual(byKey('300000+0'))
   })
 })

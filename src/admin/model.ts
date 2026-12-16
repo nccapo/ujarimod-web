@@ -98,10 +98,22 @@ export function ago(iso: string, now: number): string {
 const months = ['იან', 'თებ', 'მარ', 'აპრ', 'მაი', 'ივნ', 'ივლ', 'აგვ', 'სექ', 'ოქტ', 'ნოე', 'დეკ']
 const parts = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
+const datedParts = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
 /** tbilisi prints an instant as "10 დეკ, 15:03" in Tbilisi time. */
 export function tbilisi(ms: number): string {
   const p = Object.fromEntries(parts.formatToParts(ms).map((x) => [x.type, x.value]))
   return `${Number(p.day)} ${months[Number(p.month) - 1]}, ${p.hour}:${p.minute}`
+}
+
+/**
+ * tbilisiDated prints an instant with its year, "10 დეკ 2026, 15:03" in
+ * Tbilisi time: tournament dates, which are planned weeks ahead and stay
+ * listed after the year ends.
+ */
+export function tbilisiDated(ms: number): string {
+  const p = Object.fromEntries(datedParts.formatToParts(ms).map((x) => [x.type, x.value]))
+  return `${Number(p.day)} ${months[Number(p.month) - 1]} ${p.year}, ${p.hour}:${p.minute}`
 }
 
 /** tournamentActions says which admin buttons a tournament offers; Tournament still decides. */

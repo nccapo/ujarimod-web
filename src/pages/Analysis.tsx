@@ -1,10 +1,10 @@
 import { Chess } from 'chess.js'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Api } from '@lichess-org/chessground/api'
 import type { Config } from '@lichess-org/chessground/config'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Color as CgColor, Key } from '@lichess-org/chessground/types'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { fromGame, lineEnd, movesTo, movetext, play, remove, ROOT, type Node, type Tree } from '../lib/analysis/tree'
 import { castleTarget, checkOf, destsOf, isPromotion, turnOf, type PromotionRole } from '../lib/cg'
 import { EngineController, type EngineState, type Limits, type Update, type WorkerLike } from '../lib/engine/controller'
@@ -14,6 +14,7 @@ import { pgnFileName, pgnHeaders, pgnResult, wrap, type GameRecord } from '../li
 import { isDeletedId, useHandles } from '../lib/players'
 import { DELETED_LABEL } from '../lib/deleted'
 import { PromotionPicker } from '../lib/PromotionPicker'
+import { backTarget, type GameState } from '../lib/postgame'
 import { useGameRecord } from '../lib/record'
 import { useGateway, useSession } from '../lib/session'
 import { IconDownload, IconFirst, IconFlip, IconHistory, IconLast, IconNext, IconPrev, IconResume, IconReview, IconStop, IconTrash } from '../shell/icons'
@@ -65,16 +66,31 @@ export function Analysis() {
 }
 
 /**
- * GameAnalysis loads a finished game and opens it on the analysis board.
- * The game page shows it in place when the player presses ანალიზი;
- * onBack returns there.
+ * useGameBack is the ← of /game/:id/analysis and /game/:id/review: back
+ * through history when the game page opened them, else to the game (its
+ * players) or its public record (anyone else). See backTarget.
  */
-export function GameAnalysis({ id, onBack }: { id: string; onBack?: () => void }) {
+export function useGameBack(id: string, rec: GameRecord | null): () => void {
+  const nav = useNavigate()
+  const { state } = useLocation()
+  const { me } = useSession()
+  const white = rec?.white_player_id ?? ''
+  const black = rec?.black_player_id ?? ''
+  return useCallback(() => {
+    const to = backTarget(id, state, me?.account_id, [white, black])
+    if (to === -1) nav(-1)
+    else nav(to, { state: { resultClosed: true } satisfies GameState })
+  }, [id, state, me?.account_id, white, black, nav])
+}
+
+/** GameAnalysis loads a finished game and opens it on the analysis board; ← goes back to the game. */
+export function GameAnalysis({ id }: { id: string }) {
   const gw = useGateway()
   const { rec, error } = useGameRecord(gw, id)
+  const back = useGameBack(id, rec)
   if (error) return <p className="error">{error}</p>
   if (!rec) return <p className="muted sh-loading">იტვირთება…</p>
-  return <AnalysisBoard rec={rec} onBack={onBack} />
+  return <AnalysisBoard rec={rec} onBack={back} links />
 }
 
 /** Local names a game that is not on the platform (a bot game): its players' names and PGN event, and no platform link. */
@@ -85,7 +101,7 @@ export type LocalGame = { white: string; black: string; event: string; botImage?
  * it is the player's request for the engine (browser-analysis §6), so
  * Stockfish starts at once.
  */
-export function AnalysisBoard({ rec, onBack, local, at }: { rec: GameRecord; onBack?: () => void; local?: LocalGame; at?: number }) {
+export function AnalysisBoard({ rec, onBack, local, at, links }: { rec: GameRecord; onBack?: () => void; local?: LocalGame; at?: number; links?: boolean }) {
   const id = rec.game_id
   const gw = useGateway()
   const { me } = useSession()
@@ -369,8 +385,8 @@ export function AnalysisBoard({ rec, onBack, local, at }: { rec: GameRecord; onB
                 <button type="button" className="sh-btn sh-btn-glass" onClick={removeHere}><IconTrash size={18} /> აქედან წაშლა</button>
               )}
               <button type="button" className="sh-btn sh-btn-glass" onClick={download}><IconDownload size={18} /> PGN ვარიაციებით</button>
-              {!onBack && !local && <Link className="sh-btn sh-btn-glass" to={`/game/${id}/review`}><IconReview size={18} /> მიმოხილვა</Link>}
-              {!onBack && !local && <Link className="sh-btn sh-btn-glass" to={`/game/${id}/moves`}><IconHistory size={18} /> პარტია</Link>}
+              {links && !local && <Link className="sh-btn sh-btn-glass" to={`/game/${id}/review`}><IconReview size={18} /> მიმოხილვა</Link>}
+              {links && !local && <Link className="sh-btn sh-btn-glass" to={`/game/${id}/moves`}><IconHistory size={18} /> პარტია</Link>}
             </div>
           </div>
         </Panel>

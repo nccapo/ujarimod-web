@@ -8,7 +8,9 @@ describe('incident helpers', () => {
     expect(paused(null)).toBe(false)
   })
   it('describes a held tournament with its reason', () => {
-    expect(holdText({ status: 'TOURNAMENT_STATUS_ON_HOLD', status_reason: 'სერვერის ხარვეზი' })).toContain('სერვერის ხარვეზი')
+    // An admin's own reason stays raw detail; the title is the Georgian label.
+    expect(holdText({ status: 'TOURNAMENT_STATUS_ON_HOLD', status_reason: 'server maintenance' })).toBe('ტურნირი შეჩერებულია: ადმინისტრაციამ შეაჩერა')
+    expect(holdText({ status: 'TOURNAMENT_STATUS_ON_HOLD', status_reason: 'round 3: no valid pairing' })).toBe('ტურნირი შეჩერებულია: შემდეგი ტურის დაწყვილება ვერ მოხერხდა')
     expect(holdText({ status: 'TOURNAMENT_STATUS_ON_HOLD' })).not.toBe('')
     expect(holdText({ status: 'TOURNAMENT_STATUS_RUNNING', status_reason: 'x' })).toBe('')
   })

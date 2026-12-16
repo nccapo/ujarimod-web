@@ -1,0 +1,27 @@
+/* Tournament list and page. The status and start cards hold words and a
+   date, not a number: at the shell's 26px number size "შეჩერებულია" (about
+   190px in BPG Banner Caps) overflowed a 150px card at 1366px, so they get a
+   smaller size and wider columns. At 18px the longest single word is about
+   140px and "17 დეკ, 19:56" about 147px; a 180px column leaves 152px inside. */
+.tournament .stats { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.tournament .stat { min-width: 0; }
+.tournament .stat .small-value,
+.shell .sh-page .tournament .stat .small-value { font-size: 18px; line-height: 1.3; overflow-wrap: break-word; }
+
+/* Phones: two columns for the number cards, a full row for status and start. */
+@media (max-width: 760px) {
+  .tournament .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tournament .status-stat, .tournament .date-stat { grid-column: 1 / -1; }
+}
+
+/* A held tournament in the list must not look like it is running. */
+.tag.hold-tag,
+.shell .sh-page .tag.hold-tag {
+  background: color-mix(in srgb, var(--color-warning) 18%, transparent);
+  color: var(--color-warning);
+  white-space: nowrap;
+}
+
+.tournaments .empty-tab { max-width: 640px; }
+.tournaments .empty-tab p { margin: 0 0 10px; }
+.tournaments .empty-tab button { margin-top: 4px; }

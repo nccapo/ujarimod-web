@@ -3,6 +3,8 @@
 // paused with its position and clocks frozen and continues with the same
 // times. Shapes as the Gateway relays them (proto ujr.game.v1).
 
+import { staffReason } from './tournamentReason'
+
 export const PausedText =
   'თამაში შეჩერებულია პლატფორმის ხარვეზის გამო — პოზიცია და საათი შენახულია, თამაში იმავე დროით გაგრძელდება.'
 
@@ -54,8 +56,12 @@ export function summary(games: { status_after?: string; action?: string }[] | un
   return out
 }
 
-/** onHold says a tournament is held, with its reason for display. */
+/**
+ * holdText says a tournament is held, with its reason in Georgian (see
+ * tournamentReason). The raw status_reason is shown apart, as detail.
+ */
 export function holdText(t: { status?: string; status_reason?: string } | undefined): string {
   if (t?.status !== 'TOURNAMENT_STATUS_ON_HOLD') return ''
-  return t.status_reason ? `ტურნირი შეჩერებულია: ${t.status_reason}` : 'ტურნირი შეჩერებულია.'
+  const r = staffReason(t)
+  return r?.label ? `ტურნირი შეჩერებულია: ${r.label}` : 'ტურნირი შეჩერებულია.'
 }

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { BoardView } from '../lib/Ground'
 import { errorCode } from '../lib/gateway'
 import type { GameRecord } from '../lib/pgn'
-import { DEFAULT_POOL, poolKey, storedRated, storedRecent, timeName, type Pool } from '../lib/pools'
+import { DEFAULT_POOL, poolKey, shortestFirst, storedRated, storedRecent, timeName, type Pool } from '../lib/pools'
 import type { GameRow, RankingRow } from '../lib/reads'
 import { positions } from '../lib/replay'
 import { useGateway, useSession } from '../lib/session'
@@ -16,6 +16,7 @@ import type { QuickStart } from './Lobby'
 import { useAssignments } from './Tournaments'
 import { playerLabel } from '../lib/deleted'
 import { PlayerName } from '../components/PlayerName'
+import { tbilisiDated } from '../admin/model'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 // The tournament card shows a calm opening position, not a live game.
@@ -35,6 +36,7 @@ export function Home() {
   const card = useMyCard()
   const games = useMyGames(8)
   const recent = storedRecent()
+  // The last choice is preselected; the buttons keep a fixed order.
   const [pool, setPool] = useState<Pool>(recent[0] ?? DEFAULT_POOL)
   const waiting = playable(useAssignments(gw))[0]
   const blitz = rating(card, 'RATING_POOL_BLITZ')
@@ -67,7 +69,7 @@ export function Home() {
         <div className="hm-quick">
           <h2 className="sh-h2">ონლაინ თამაში</h2>
           <div className="hm-times">
-            {recent.map((p) => (
+            {shortestFirst(recent).map((p) => (
               <button
                 key={poolKey(p)}
                 type="button"
@@ -182,7 +184,7 @@ function TournamentCard() {
       setT(list[0] ?? null)
     }).catch(() => setT(null))
   }, [gw])
-  const when = t?.starts_at ? new Date(t.starts_at).toLocaleString('ka-GE', { timeZone: 'Asia/Tbilisi', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''
+  const when = t?.starts_at ? tbilisiDated(Date.parse(t.starts_at)) : ''
   return (
     <Tile
       face={<MiniBoard fen={ITALIAN} />}

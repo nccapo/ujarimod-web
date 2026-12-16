@@ -24,12 +24,13 @@ import {
   type Pairing,
 } from '../lib/tournament'
 import { holdText } from '../lib/incident'
+import { staffReason } from '../lib/tournamentReason'
 import { useTournament } from '../lib/useTournament'
 import { useCounts } from './AdminLayout'
 import { tournamentActions } from './model'
 import { SortTh, SortNote, useSort } from './Sort'
 import { ControlDialog, FixDialog, RemoveLiveDialog, StatusBadge } from './TournamentActions'
-import { Empty, Notice, PageHead, Tabs, useOnline, when } from './ui'
+import { dated, Empty, Notice, PageHead, Tabs, useOnline } from './ui'
 
 // A tournament in the panel (bible: admin-design-brief.md §5, "ტურნირის
 // ადმინისტრირება"): status and the hold banner, the facts, every round's
@@ -90,6 +91,7 @@ export function AdminTournament() {
   if (!t || !detail) return <><PageHead crumbs={crumbs} title="ტურნირი" /><p className="ua-muted">იტვირთება…</p></>
 
   const can = tournamentActions(t.status)
+  const reason = staffReason(t)
   const entries = es.rows ?? []
   const rounds = shownRounds(detail.rounds)
   const shown = pairings?.round?.number ?? t.current_round ?? 0
@@ -116,28 +118,37 @@ export function AdminTournament() {
         )} />
 
       {holdText(t) && (
-        <Notice tone="warning" title={holdText(t)}>მიმდინარე პარტიების საათები გაჩერებულია; გაგრძელებისას ისინი იმავე პოზიციით და დროით განახლდება.</Notice>
+        <Notice tone="warning" title={holdText(t)}>
+          {reason?.gamesPaused
+            ? 'მიმდინარე პარტიების საათები გაჩერებულია; გაგრძელებისას ისინი იმავე პოზიციით და დროით განახლდება.'
+            : 'მიმდინარე პარტია არ არის; შეჩერებულია შემდეგი ტურის დაწყება.'}
+          <RawReason raw={reason?.raw} />
+        </Notice>
       )}
-      {t.status === 'TOURNAMENT_STATUS_CANCELLED' && <Notice tone="info" title={t.status_reason ? `ტურნირი გაუქმდა: ${t.status_reason}` : 'ტურნირი გაუქმდა.'} />}
+      {t.status === 'TOURNAMENT_STATUS_CANCELLED' && (
+        <Notice tone="info" title={reason?.label ? `ტურნირი გაუქმდა: ${reason.label}` : 'ტურნირი გაუქმდა.'}>
+          {reason?.raw ? <RawReason raw={reason.raw} /> : null}
+        </Notice>
+      )}
       {note && <Notice tone="success" title={note} action={<button type="button" className="ua-btn ua-btn--text ua-btn--sm" onClick={() => setNote('')}>დახურვა</button>} />}
       {error && <Notice tone="warning" title={`ბოლო წაკითხვა ვერ მოხერხდა: ${error}`}>ნაჩვენებია ბოლო ცნობილი მდგომარეობა.</Notice>}
 
       <div className="ua-facts">
         <div><span>კონტროლი</span><strong className="ua-num">{poolLabel(t.time_control?.initial_ms ?? 0, t.time_control?.increment_ms ?? 0)}</strong></div>
         <div><span>ტური</span><strong className="ua-num">{t.current_round ? `${t.current_round} / ${t.rounds}` : t.rounds}</strong><span>{engineLabel(t.pairing_engine)}{t.pairing_engine ? <> · <span className="ua-mono">{t.pairing_engine}</span></> : null}</span></div>
-        <div><span>დაწყება</span><strong className="ua-num">{when(t.starts_at)}</strong><span>რეგისტრაცია {when(t.registration_closes_at)}-მდე</span></div>
+        <div><span>დაწყება</span><strong className="ua-num">{dated(t.starts_at)}</strong><span>რეგისტრაცია {dated(t.registration_closes_at)}-მდე</span></div>
         <div>
           <span>მონაწილე</span>
           <strong className="ua-num">{t.accepted_entries ?? 0}{t.max_entries ? ` / ${t.max_entries}` : ''}</strong>
           {(t.organizer_id || t.min_entries) ? <span>{t.organizer_id && <>ორგანიზატორი {who(t.organizer_id)}</>}{t.min_entries ? ` · მინ. ${t.min_entries}` : ''}</span> : null}
         </div>
-        {t.completed_at && <div><span>დასრულდა</span><strong className="ua-num">{when(t.completed_at)}</strong></div>}
+        {t.completed_at && <div><span>დასრულდა</span><strong className="ua-num">{dated(t.completed_at)}</strong></div>}
       </div>
 
       <section className="ua-section" aria-labelledby="t-pairings">
         <div className="ua-section-head">
           <h2 id="t-pairings">წყვილები</h2>
-          {pairings?.round && <span>ტური {pairings.round.number} · {roundLabels[pairings.round.status] ?? ''} · {when(pairings.round.starts_at)}</span>}
+          {pairings?.round && <span>ტური {pairings.round.number} · {roundLabels[pairings.round.status] ?? ''} · {dated(pairings.round.starts_at)}</span>}
         </div>
         {rounds.length === 0 ? <Empty title="წყვილები ჯერ არ გამოქვეყნებულა">პირველი ტური ტურნირის დაწყებისას დაწყვილდება.</Empty> : (
           <>
@@ -249,6 +260,12 @@ export function AdminTournament() {
 }
 
 /** Result is a board's score, and for a corrected one the badge, the original result and the reason. */
+/** RawReason shows the status_reason Tournament wrote, as secondary detail for staff. */
+function RawReason({ raw }: { raw?: string }) {
+  if (!raw) return null
+  return <div className="ua-muted ua-small">სისტემის ჩანაწერი: <span className="ua-mono">{raw}</span></div>
+}
+
 function Result({ p }: { p: Pairing }) {
   const s = score(p.result)
   return (

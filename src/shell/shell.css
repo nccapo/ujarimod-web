@@ -1,17 +1,20 @@
 /* The player shell in the Chessing look (design/game.html): warm near-black,
    cream text, one gold accent, rounded icon tiles, a sand-and-bronze board.
-   BPG Banner Caps for all text, clocks and numbers included (styles.css
-   loads it; its digits are all one width). Noto Sans Georgian, Inter and
-   JetBrains Mono stay behind it for any character it lacks. Dark is the default; the light look appears only when
+   Text is set in Noto Sans Georgian (Inter for any Latin it lacks), numbers
+   in JetBrains Mono. BPG Banner Caps (styles.css loads it; its digits are
+   all one width) is the display face only: page and section titles,
+   buttons, the sidebar links and the clocks, listed in "Display face" at
+   the end of this file. It is all capitals, so it must not carry running
+   text. Dark is the default; the light look appears only when
    the player picks "light" in Settings (data-theme="light"). Every colour
    below goes through these variables. */
 
 .shell {
   --sb-w: 232px;
-  --sh-font: 'BPG Banner Caps', 'Inter', 'Noto Sans Georgian', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --sh-ka: 'BPG Banner Caps', 'Noto Sans Georgian', 'Inter', system-ui, sans-serif;
-  --sh-mono: 'BPG Banner Caps', 'JetBrains Mono', ui-monospace, Menlo, monospace;
-  --sh-display: 'BPG Banner Caps', 'Outfit', 'Inter', sans-serif;
+  --sh-font: 'Noto Sans Georgian', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sh-ka: 'Noto Sans Georgian', 'Inter', system-ui, sans-serif;
+  --sh-mono: 'JetBrains Mono', 'Noto Sans Georgian', ui-monospace, Menlo, monospace;
+  --sh-display: 'BPG Banner Caps', 'Noto Sans Georgian', 'Inter', sans-serif;
   --sh-ease: cubic-bezier(.2, .8, .2, 1);
 
   --sh-page: #12100D;
@@ -468,6 +471,16 @@ img.sh-avatar.is-img { display: block; object-fit: cover; background: #0B2F44; }
 .st-result h2 { margin: 0; color: var(--sh-ink); font: 900 26px/1.2 var(--sh-ka); }
 .st-result-why { margin: 4px 0 18px; font: 14px var(--sh-ka); color: var(--sh-text-3); }
 .st-result-body { display: grid; gap: 8px; }
+.shell .st-result-body .gm-link { justify-self: center; margin-top: 4px; }
+/* The rating line of a finished rated game: "+165 → 1503" (result card and side panel). */
+.st-result-rating { margin: -12px 0 16px; font-size: 17px; }
+.gm-rating { color: var(--sh-text-2); font: 700 1em/1.3 var(--sh-ka); font-variant-numeric: tabular-nums; }
+.gm-status-text .gm-rating { margin-top: 2px; font-size: 14px; }
+.gm-rating-delta { font-weight: 900; }
+.gm-rating-delta.is-win { color: var(--sh-win); }
+.gm-rating-delta.is-loss { color: var(--sh-loss); }
+.gm-rating-note { color: var(--sh-text-3); font-weight: 600; }
+.gm-rating.is-muted { color: var(--sh-text-3); font-weight: 600; font-size: 13px; }
 .shell .st-result-close { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 10px; background: transparent;
   color: var(--sh-text-3); font-size: 20px; line-height: 1; cursor: pointer; }
 .shell .st-result-close:hover { background: var(--sh-tile); color: var(--sh-ink); }
@@ -754,3 +767,16 @@ img.sh-avatar.is-img { display: block; object-fit: cover; background: #0B2F44; }
 @media (prefers-reduced-motion: reduce) {
   .shell *, .shell *::before, .shell *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+
+/* ---------- Display face ----------
+   The only places BPG Banner Caps appears (see the note at the top). Each
+   selector repeats the rule that sets its size, so it wins on order. */
+.shell .sh-link,
+.shell .sh-fly-title,
+.shell .sh-btn,
+.shell .sh-page button:not([class]), .shell .sh-page .button, .shell .sh-page button.on, .shell .sh-page button.secondary,
+.shell .pn-title, .shell .sh-page h1,
+.shell .sh-h2, .shell .sh-page h2,
+.st-result h2,
+.rp-title,
+.st-clock { font-family: var(--sh-display); }

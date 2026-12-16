@@ -21,11 +21,11 @@ import { useGateway, useSession } from '../lib/session'
 import { Avatar } from '../shell/Avatar'
 import { IconAnalysis, IconFirst, IconFlip, IconLast, IconNext, IconPrev, IconResume, IconStop } from '../shell/icons'
 import { Panel, Stage, type Seat } from '../shell/Stage'
-import { AnalysisBoard, type LocalGame } from './Analysis'
+import { AnalysisBoard, useGameBack, type LocalGame } from './Analysis'
 import './review.css'
 
-// Game review (/game/:id/review, and in place from a finished game or a
-// bot game): the engine goes through the game in this browser, then
+// Game review (/game/:id/review, and in place from a bot game): the
+// engine goes through the game in this browser, then
 // ჯავახა, the coach, sums it up (accuracy, the moves by class, the
 // phases) and talks through it move by move. Every move gets a mark on
 // the board and in the list; a mistake can be tried again, and the best
@@ -40,13 +40,14 @@ export function Review() {
   return <ReviewGame id={id} />
 }
 
-/** ReviewGame loads a finished platform game and reviews it; onBack returns to the game page. */
-export function ReviewGame({ id, onBack }: { id: string; onBack?: () => void }) {
+/** ReviewGame loads a finished platform game and reviews it; ← goes back to the game (useGameBack). */
+export function ReviewGame({ id }: { id: string }) {
   const gw = useGateway()
   const { rec, error } = useGameRecord(gw, id)
+  const back = useGameBack(id, rec)
   if (error) return <p className="error">{error}</p>
   if (!rec) return <p className="muted sh-loading">იტვირთება…</p>
-  return <ReviewBoard rec={rec} onBack={onBack} />
+  return <ReviewBoard rec={rec} onBack={back} />
 }
 
 type View = 'played' | 'best' | 'retry'
