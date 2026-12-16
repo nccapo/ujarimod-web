@@ -25,6 +25,7 @@ describe('titleFormData', () => {
 describe('verificationError', () => {
   it('maps Identity codes', () => {
     expect(verificationError(new ApiError(409, 'reapply_later'))).toContain('ერთი თვის')
+    expect(verificationError(new ApiError(404, 'not_organizer'))).toBe('ეს ანგარიში ორგანიზატორი არ არის.')
     expect(verificationError(new ApiError(400, 'weird'))).toBe('შეცდომა: weird')
     expect(verificationError(new Error('net'))).toBe('კავშირი ვერ დამყარდა.')
   })
