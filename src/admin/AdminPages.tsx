@@ -6,6 +6,7 @@ import { gameStatusLabels, incidentActionLabels, summary, type ControlledGame, t
 import { categories } from '../lib/labels'
 import { useGateway } from '../lib/session'
 import { adminTournamentPath, failure, tabs, type ControlType, type Detail, type Tournament } from '../lib/tournament'
+import { filterByKind, kindOf, kinds, ListLimit, mayBeIncomplete, type Kind } from '../lib/tournamentFilter'
 import { useCounts } from './AdminLayout'
 import { tournamentActions } from './model'
 import { ControlDialog, StatusBadge } from './TournamentActions'
@@ -160,6 +161,9 @@ export function AdminTournaments() {
     return next
   })
   const setTab = (k: ListTab) => edit({ tab: k === 'running' ? null : k })
+  // The Challenger filter is in the URL too (?kind=challenger) and stays across tabs.
+  const kind = kindOf(params.get('kind'))
+  const setKind = (k: Kind) => edit({ kind: k === 'all' ? null : k })
   const [list, setList] = useState<Tournament[] | null>(null)
   const [error, setError] = useState('')
   const [act, setAct] = useState<{ t: Tournament; type: ControlType } | null>(null)
@@ -170,7 +174,7 @@ export function AdminTournaments() {
   const read = useCallback(async () => {
     const n = ++seq.current
     const statuses = tabs.find((t) => t.key === tab)!.statuses
-    const r = await gw.request({ type: 'tournament.list', statuses, limit: 50 }).catch(() => null)
+    const r = await gw.request({ type: 'tournament.list', statuses, limit: ListLimit }).catch(() => null)
     if (!r || n !== seq.current) return null
     const c = errorCode(r)
     if (c) {
@@ -197,6 +201,7 @@ export function AdminTournaments() {
     return r && !errorCode(r) ? ((r.payload as Detail).tournament ?? null) : null
   }
 
+  const shown = list && filterByKind(list, kind)
   return (
     <>
       <PageHead crumbs={['ტურნირები']} title="ტურნირები" lead="მთავარი ტურნირების შექმნა და მართვა. Challenger-ს ვერიფიცირებული ორგანიზატორი ქმნის."
@@ -204,7 +209,20 @@ export function AdminTournaments() {
       {creating && <CreateTournament onClose={() => edit({ create: null })} onCreated={(t) => { edit({ create: null, tab: 'open' }); setNote(`${t.name}: ტურნირი შეიქმნა.`); refresh() }} />}
       {note && <Notice tone="success" title={note} action={<button type="button" className="ua-btn ua-btn--text ua-btn--sm" onClick={() => setNote('')}>დახურვა</button>} />}
       <Tabs label="ტურნირის სტატუსი" value={tab} onChange={setTab} tabs={tabs.map((t) => ({ key: t.key, label: t.label }))} />
-      {error ? <Notice tone="danger" title={error} /> : list?.length === 0 ? <Empty title="ამ ჩანართში ტურნირი არ არის" /> : (
+      <div className="ua-seg" role="group" aria-label="ტურნირის სახე">
+        {kinds.map((k) => (
+          <button key={k.key} type="button" className={`ua-seg__btn${kind === k.key ? ' is-active' : ''}`} aria-pressed={kind === k.key} onClick={() => setKind(k.key)}>
+            {k.label}{list && <span className="ua-count">{filterByKind(list, k.key).length}</span>}
+          </button>
+        ))}
+      </div>
+      {list && mayBeIncomplete(list.length) && (
+        <Notice tone="warning" title={`ნაჩვენებია ამ ჩანართის ${ListLimit} უახლესი ტურნირი`}>
+          სერვერი ერთ ჩანართში {ListLimit}-ზე მეტს არ აბრუნებს (დაწყების დროით, უახლესი პირველი). უფრო ძველი ტურნირები{kind === 'all' ? '' : ' — მათ შორის ამ ფილტრისაც —'} აქ შეიძლება არ ჩანდეს{kind === 'all' ? '' : ', და რიცხვები მხოლოდ ჩატვირთულს ითვლის'}.
+        </Notice>
+      )}
+      {error ? <Notice tone="danger" title={error} /> : list?.length === 0 ? <Empty title="ამ ჩანართში ტურნირი არ არის" />
+        : shown?.length === 0 ? <Empty title={kind === 'challenger' ? 'ამ ჩანართში Challenger არ არის' : 'ამ ჩანართში მთავარი ტურნირი არ არის'}>{mayBeIncomplete(list!.length) ? 'ჩატვირთულ ტურნირებში — უფრო ძველები აქ არ ჩანს.' : undefined}</Empty> : (
         <div className="ua-scroll">
           <table className="ua-table" style={{ minWidth: 960 }}>
             <thead>
@@ -214,7 +232,7 @@ export function AdminTournaments() {
               </tr>
             </thead>
             <tbody>
-              {list === null ? <SkeletonRows cols={8} /> : list.map((t) => {
+              {shown === null ? <SkeletonRows cols={8} /> : shown.map((t) => {
                 const can = tournamentActions(t.status)
                 return (
                   <tr key={t.tournament_id}>
