@@ -25,11 +25,11 @@
 /* Square colours go in background-color, marks in background-image, so a
    destination dot still shows on the last move's square. */
 .ujr-ground cg-board square.last-move { background-color: var(--board-moved, rgb(255 255 51 / 0.45)); }
-.ujr-ground cg-board square.selected { background-color: var(--board-selected, rgb(255 255 51 / 0.5)); }
+.ujr-ground cg-board square.selected { background-color: var(--board-selected, rgb(255 255 51 / 0.5)); box-shadow: inset 0 0 0 3px rgb(226 179 94 / 0.9); }
 .ujr-ground cg-board square.current-premove { background-color: var(--board-premove, rgb(30 60 140 / 0.45)); }
 
-.ujr-ground cg-board square.move-dest { background-image: radial-gradient(circle, var(--board-dest, rgb(0 0 0 / 0.14)) 16%, transparent 17%); cursor: pointer; }
-.ujr-ground cg-board square.move-dest.oc { background-image: radial-gradient(circle, transparent 58%, var(--board-dest, rgb(0 0 0 / 0.14)) 60%); }
+.ujr-ground cg-board square.move-dest { background-image: radial-gradient(circle, rgb(22 19 14 / 0.42) 18%, transparent 19%); cursor: pointer; }
+.ujr-ground cg-board square.move-dest.oc { background-image: radial-gradient(circle, transparent 58%, rgb(22 19 14 / 0.42) 60%); }
 .ujr-ground cg-board square.move-dest:hover { background-image: none; background-color: var(--board-dest-hover, rgb(0 0 0 / 0.1)); }
 .ujr-ground cg-board square.premove-dest { background-image: radial-gradient(circle, var(--board-premove-dest, rgb(30 60 140 / 0.3)) 16%, transparent 17%); }
 .ujr-ground cg-board square.premove-dest.oc { background-image: radial-gradient(circle, transparent 58%, var(--board-premove-dest, rgb(30 60 140 / 0.3)) 60%); }
