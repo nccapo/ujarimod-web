@@ -235,9 +235,17 @@ export function since(iso: string | undefined, now = Date.now()): string {
   return shortDate(iso)
 }
 
-/** shortDate is "13 დეკ. 2026" in Tbilisi time. */
-export const shortDate = (iso?: string) =>
-  iso ? new Date(iso).toLocaleDateString('ka-GE', { timeZone: 'Asia/Tbilisi', day: 'numeric', month: 'short', year: 'numeric' }) : ''
+/** A compact day-month-year date in Tbilisi time, independent of browser locale data. */
+export function shortDate(iso?: string): string {
+  if (!iso) return ''
+  const value = new Date(iso)
+  if (Number.isNaN(value.getTime())) return ''
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Tbilisi', day: '2-digit', month: '2-digit', year: 'numeric',
+  }).formatToParts(value)
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${part('day')}.${part('month')}.${part('year')}`
+}
 
 /** board is a FEN's placement as 64 cells, a8 first: piece code ("wK") or "". */
 export function board(fen: string | undefined): string[] {
