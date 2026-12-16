@@ -780,3 +780,10 @@ img.sh-avatar.is-img { display: block; object-fit: cover; background: #0B2F44; }
 .st-result h2,
 .rp-title,
 .st-clock { font-family: var(--sh-display); }
+
+/* Keep instructions readable regardless of the selected backdrop. */
+.shell .ranking > .muted.small { padding: 14px 16px; border-radius: 12px; background: var(--sh-card); border: 1px solid var(--sh-line); color: var(--sh-text-2); font-size: 14px; line-height: 1.55; }
+.shell .search-page { max-width: 700px; padding: 24px; border-radius: 20px; background: var(--sh-card); border: 1px solid var(--sh-line); }
+.shell .search-page .muted { color: var(--sh-text-2); font-size: 14px; line-height: 1.5; }
+.shell .search-page form input { flex: 1 1 240px; max-width: 420px; }
+@media (max-width: 600px) { .shell .search-page { padding: 18px; } }
