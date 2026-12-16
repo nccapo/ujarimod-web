@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { validPrefix, type PlayerRef } from '../lib/reads'
 import { useReader } from '../lib/useReader'
 import { PlayerName } from '../components/PlayerName'
@@ -42,6 +42,7 @@ export function PlayerSearch() {
         <button disabled={!validPrefix(input)}>ძებნა</button>
       </form>
       <p className="muted small">ძებნა მხოლოდ მეტსახელით, მინიმუმ 2 სიმბოლო (ასოები, ციფრები, _).</p>
+      {!q && <p>არ იცი მეტსახელი? დაათვალიერე <Link to="/ranking">Ranking-ის ცხრილი</Link> და გახსენი მოთამაშის პროფილი.</p>}
       {error && <p className="error">{error}</p>}
       {q && !validPrefix(q) && <p className="error">მეტსახელი უნდა შეიცავდეს 2–20 ლათინურ ასოს, ციფრს ან _-ს.</p>}
       {found && (found.length === 0 ? (
