@@ -32,6 +32,7 @@ describe('text', () => {
   it('has a fallback for topics this client does not know', () => {
     expect(text({ topic: 'TOPIC_EMAIL_VERIFIED' })).toContain('ელფოსტა')
     expect(text({ topic: 'TOPIC_SOMETHING_NEW' })).toBe('ახალი შეტყობინება')
+    expect(text({ topic: 'TOPIC_TOURNAMENT_OPENED' })).toContain('ახალი ტურნირის')
   })
 })
 

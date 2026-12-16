@@ -57,6 +57,7 @@ const topics: Record<string, string> = {
   TOPIC_EMAIL_VERIFIED: 'ელფოსტა დადასტურდა — ანგარიში სრულად აქტიურია.',
   TOPIC_VERIFY_EMAIL: 'დაადასტურე ელფოსტა — ბმული შენს ფოსტაშია.',
   TOPIC_TOURNAMENT_REGISTERED: 'ტურნირზე რეგისტრაცია მიღებულია.',
+  TOPIC_TOURNAMENT_OPENED: 'ახალი ტურნირის რეგისტრაცია გაიხსნა.',
   TOPIC_TOURNAMENT_ROUND_PAIRED: 'ახალი ტურის წყვილები გამოქვეყნდა — შენი პარტია გელოდება.',
   TOPIC_TOURNAMENT_RESULT: 'ტურნირი დასრულდა — საბოლოო ცხრილი გამოქვეყნდა.',
   TOPIC_TOURNAMENT_DISQUALIFIED: 'Fair Play-ის გადაწყვეტილებით ტურნირიდან დისკვალიფიცირებული ხარ.',
