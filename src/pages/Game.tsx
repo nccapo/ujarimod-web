@@ -26,6 +26,7 @@ import type { Card, GameRow } from '../lib/reads'
 import { PlayerCard } from '../shell/PlayerCard'
 import { ReportDialog } from './FairPlay'
 import type { QuickStart } from './Lobby'
+import { expectRating, ratingSettled } from '../lib/useMyCard'
 import { againOf, RESULT_WAIT_MS, retryDelay, ratingLine, settled, type BackState, type GameState, type RatingLine, type StoredPool } from '../lib/postgame'
 import { poolKey } from '../lib/pools'
 import { poolOfGame, ratingOf } from '../lib/profile'
@@ -170,6 +171,17 @@ export function Game() {
   // the player's card.
   const over = snap?.status === 'GAME_STATUS_FINISHED'
   const meId = me?.account_id
+  // A game this page saw end (not one opened finished) may change my rating:
+  // the sidebar's card follows up even if I leave the board at once. Only a
+  // Friendly game known to be unrated is skipped.
+  const sawActive = useRef(false)
+  const mayBeRated = seat.pool?.rated !== false
+  useEffect(() => {
+    if (snap?.status === 'GAME_STATUS_ACTIVE') sawActive.current = true
+  }, [snap?.status])
+  useEffect(() => {
+    if (over && sawActive.current && mayBeRated) expectRating()
+  }, [over, mayBeRated])
   useEffect(() => {
     if (!over || !meId) return
     let live = true
@@ -185,6 +197,7 @@ export function Game() {
       if (settled(g)) {
         setWaiting(false)
         const pool = g?.rating?.display_rating ? poolOfGame(g) : undefined
+        if (pool) ratingSettled()
         if (pool)
           void gw.request({ type: 'player.get', player_id: meId }).then((c) => {
             const card = errorCode(c) ? undefined : (c.payload as { card?: Card } | undefined)?.card
