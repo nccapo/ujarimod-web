@@ -6,10 +6,11 @@ import { gameStatusLabels, incidentActionLabels, summary, type ControlledGame, t
 import { categories } from '../lib/labels'
 import { useGateway } from '../lib/session'
 import { adminTournamentPath, failure, tabs, type ControlType, type Detail, type Tournament } from '../lib/tournament'
+import { staffReason } from '../lib/tournamentReason'
 import { useCounts } from './AdminLayout'
 import { tournamentActions } from './model'
 import { ControlDialog, StatusBadge } from './TournamentActions'
-import { Confirm, Empty, Field, Notice, PageHead, SkeletonRows, Tabs, TextArea, useOnline, when } from './ui'
+import { Confirm, dated, Empty, Field, Notice, PageHead, SkeletonRows, Tabs, TextArea, useOnline } from './ui'
 
 // Incidents (game-service.md, OPEN-G01) and tournaments (tournament.md,
 // OPEN-T06) in the panel (bible: admin-design-brief.md §5).
@@ -220,13 +221,13 @@ export function AdminTournaments() {
                   <tr key={t.tournament_id}>
                     <td>
                       <Link to={adminTournamentPath(t.tournament_id)}>{t.name}</Link>
-                      {t.status === 'TOURNAMENT_STATUS_ON_HOLD' && t.status_reason && <div className="ua-muted ua-small">{t.status_reason}</div>}
+                      {t.status === 'TOURNAMENT_STATUS_ON_HOLD' && t.status_reason && <div className="ua-muted ua-small" title={t.status_reason}>{staffReason(t)?.label}</div>}
                     </td>
                     <td>{(t.category && categories[t.category]) || '—'}{t.organizer_id ? <span className="ua-muted"> · ორგანიზატორი</span> : null}</td>
                     <td><StatusBadge status={t.status} /></td>
                     <td className="ua-num">{poolLabel(t.time_control?.initial_ms ?? 0, t.time_control?.increment_ms ?? 0)}</td>
                     <td className="ua-num">{t.current_round ? `${t.current_round}/${t.rounds}` : t.rounds}</td>
-                    <td className="ua-num">{when(t.starts_at)}</td>
+                    <td className="ua-num">{dated(t.starts_at)}</td>
                     <td className="ua-num">{t.accepted_entries ?? 0}{t.max_entries ? `/${t.max_entries}` : ''}</td>
                     <td>
                       <div className="ua-row-actions">

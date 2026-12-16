@@ -4,6 +4,8 @@ import { command, errorCode, type Gateway } from '../lib/gateway'
 import { poolLabel, pools } from '../lib/chess'
 import { useGateway, useSession } from '../lib/session'
 import { statusLabels, type Tournament } from '../lib/tournament'
+import { playerReason } from '../lib/tournamentReason'
+import { tbilisiDated } from '../admin/model'
 import {
   blockEntrantMsg,
   canCancel,
@@ -74,10 +76,10 @@ function Challengers({ gw, list, onChange }: { gw: Gateway; list: Tournament[]; 
           {list.map((t) => (
             <tr key={t.tournament_id}>
               <td><Link to={`/tournament/${t.tournament_id}`}>{t.name}</Link></td>
-              <td>{formatTbilisi(t.starts_at)}</td>
+              <td>{t.starts_at ? tbilisiDated(Date.parse(t.starts_at)) : '—'}</td>
               <td>{poolLabel(t.time_control?.initial_ms ?? 0, t.time_control?.increment_ms ?? 0)} · {t.rounds} ტური</td>
               <td>{t.accepted_entries ?? 0}/{t.max_entries || challengerRules.seats}</td>
-              <td>{statusLabels[t.status] ?? t.status}{t.status_reason ? <span className="muted small"> · {t.status_reason}</span> : null}</td>
+              <td>{statusLabels[t.status] ?? 'უცნობი'}{playerReason(t) ? <span className="muted small"> · {playerReason(t)?.text}</span> : null}</td>
               <td>{canCancel(t) && <button className="danger" onClick={() => void cancel(t)}>გაუქმება</button>}</td>
             </tr>
           ))}

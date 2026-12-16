@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { holdNotice, playerReason } from './tournamentReason'
+import { holdNotice, playerReason, staffReason } from './tournamentReason'
 
 const onHold = (status_reason?: string) => ({ status: 'TOURNAMENT_STATUS_ON_HOLD', status_reason })
 const cancelled = (status_reason?: string) => ({ status: 'TOURNAMENT_STATUS_CANCELLED', status_reason })
@@ -70,5 +70,33 @@ describe('holdNotice', () => {
   it('is empty unless the tournament is held', () => {
     expect(holdNotice(cancelled('fewer than 2 players'))).toBe('')
     expect(holdNotice({ status: 'TOURNAMENT_STATUS_RUNNING' })).toBe('')
+  })
+})
+
+describe('staffReason', () => {
+  it('gives staff a Georgian label and keeps the raw text as detail', () => {
+    const r = staffReason(onHold('round 4: no valid pairing'))!
+    expect(r.label).toBe('შემდეგი ტურის დაწყვილება ვერ მოხერხდა')
+    expect(r.raw).toBe('round 4: no valid pairing')
+    expect(staffReason(cancelled('fewer than 10 players when registration closed'))!.label).toBe('ცოტა მონაწილე (საჭირო იყო მინ. 10)')
+  })
+
+  it('labels every reason Tournament writes without Latin text', () => {
+    for (const t of [
+      onHold('round 2: pairing input rejected: x'),
+      onHold('start: player ratings unavailable after 7 attempts'),
+      onHold('start: no rating pool for time control TC'),
+      onHold('games paused: a game could not start'),
+      onHold('server maintenance'),
+      cancelled('fewer than 10 players'),
+      cancelled('cancelled by the organizer'),
+    ]) expect(staffReason(t)!.label).not.toMatch(latin)
+  })
+
+  it('leaves free cancel text to the raw detail and ignores other statuses', () => {
+    const r = staffReason(cancelled('venue double-booked'))!
+    expect(r.label).toBe('')
+    expect(r.raw).toBe('venue double-booked')
+    expect(staffReason({ status: 'TOURNAMENT_STATUS_RUNNING', status_reason: 'x' })).toBeNull()
   })
 })

@@ -26,12 +26,12 @@ import {
 } from '../lib/tournament'
 import { holdNotice, playerReason } from '../lib/tournamentReason'
 import { useTournament } from '../lib/useTournament'
-import { tbilisi } from '../admin/model'
+import { tbilisiDated } from '../admin/model'
 import './tournaments.css'
 
 // Tbilisi time with Georgian month names spelled out ("3 ნოე, 19:56"): a
 // browser without Georgian locale data prints 'ka-GE' dates in English.
-const when = (iso?: string) => (iso ? tbilisi(Date.parse(iso)) : '—')
+const when = (iso?: string) => (iso ? tbilisiDated(Date.parse(iso)) : '—')
 const control = (t: Tournament) => poolLabel(t.time_control?.initial_ms ?? 0, t.time_control?.increment_ms ?? 0)
 
 /** remember keeps the seat of a tournament game for the board page. */

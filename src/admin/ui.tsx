@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { useSession } from '../lib/session'
-import { tbilisi } from './model'
+import { tbilisi, tbilisiDated } from './model'
 
 // Panel building blocks from the design system (bible: admin-design-brief.md
 // §3–§6): page head, tabs, fields, notices, empty state and the modal for
@@ -8,6 +8,9 @@ import { tbilisi } from './model'
 
 /** when prints an ISO time in Tbilisi time, or a dash. */
 export const when = (iso?: string) => (iso ? tbilisi(Date.parse(iso)) : '—')
+
+/** dated is when with the year, for tournament dates. */
+export const dated = (iso?: string) => (iso ? tbilisiDated(Date.parse(iso)) : '—')
 
 /** useOnline says whether commands can be sent now. */
 export function useOnline(): boolean {

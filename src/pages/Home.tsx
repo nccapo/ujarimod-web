@@ -16,6 +16,7 @@ import type { QuickStart } from './Lobby'
 import { useAssignments } from './Tournaments'
 import { playerLabel } from '../lib/deleted'
 import { PlayerName } from '../components/PlayerName'
+import { tbilisiDated } from '../admin/model'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 // The tournament card shows a calm opening position, not a live game.
@@ -183,7 +184,7 @@ function TournamentCard() {
       setT(list[0] ?? null)
     }).catch(() => setT(null))
   }, [gw])
-  const when = t?.starts_at ? new Date(t.starts_at).toLocaleString('ka-GE', { timeZone: 'Asia/Tbilisi', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''
+  const when = t?.starts_at ? tbilisiDated(Date.parse(t.starts_at)) : ''
   return (
     <Tile
       face={<MiniBoard fen={ITALIAN} />}
