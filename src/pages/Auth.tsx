@@ -4,6 +4,7 @@ import { ApiError, identity, type LoginOptions, type LoginStep, type TOTPSetup a
 import { fragment, groupKey, message, next, normalizeCode } from '../lib/login'
 import { useSession } from '../lib/session'
 import { TotpQR } from '../components/TotpQR'
+import { BoardView } from '../lib/Ground'
 
 // Passwordless login (owner decision 2026-11-03): an emailed code or magic
 // link, or Google. The first login of an address asks for a handle (and,
@@ -127,6 +128,16 @@ export function Login() {
       </form>
     )
   return (
+    <div className="login-welcome">
+      <section className="login-intro" aria-label="Chessing">
+        <div className="login-board" aria-hidden="true">
+          <BoardView fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" coordinates={false} animate={false} />
+        </div>
+        <div>
+          <h2>ითამაშე ჭადრაკი Chessing-ზე</h2>
+          <p>იპოვე მეტოქე, ითამაშე და თვალი ადევნე შენს შედეგებს.</p>
+        </div>
+      </section>
     <form
       className="card narrow"
       onSubmit={(e) => {
@@ -149,6 +160,7 @@ export function Login() {
       )}
       {opts?.invite_only && <p className="muted">მიმდინარეობს დახურული ბეტა: ახალ ანგარიშს მოწვევის კოდი სჭირდება.</p>}
     </form>
+    </div>
   )
 }
 
