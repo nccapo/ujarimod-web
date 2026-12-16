@@ -29,6 +29,7 @@ import { glyphs, material } from '../lib/material'
 import { toPGN } from '../lib/pgn'
 import { PromotionPicker } from '../lib/PromotionPicker'
 import { useSession } from '../lib/session'
+import { MoveList } from '../components/MoveList'
 import { IconAnalysis, IconDownload, IconFlag, IconFlip, IconHalf, IconMedal, IconPlay, IconPrev, IconReview } from '../shell/icons'
 import { Panel, Stage, type Seat } from '../shell/Stage'
 import { AnalysisBoard } from './Analysis'
@@ -256,11 +257,6 @@ export function BotGame() {
     [fen, orientation, turn, lastUci, myTurn, mine, dests],
   )
 
-  // Keep the newest move in view.
-  useEffect(() => {
-    document.querySelector('.bt-moves li:last-child')?.scrollIntoView({ block: 'nearest' })
-  }, [moves.length])
-
   const handle = me?.handle ?? 'შენ'
   const local = { white: mine === 'white' ? handle : BOT.name, black: mine === 'black' ? handle : BOT.name, event: `Chessing vs Javakha (Stockfish 19 lite, level ${level.level})`, botImage: BOT.image }
   // One record per finished game: the analysis board starts over when it gets a new one.
@@ -438,7 +434,7 @@ export function BotGame() {
                 {resigning && <p className="pn-muted">დააჭირე „დაადასტურე“-ს დანებებისთვის.</p>}
               </>
             )}
-            <MoveList moves={moves} />
+            <MoveList moves={moves.map((m, i) => ({ ply: i + 1, san: m.san }))} ply={moves.length} />
             <div className="gm-tools">
               <button type="button" className="gm-tool" onClick={() => setFlipped((f) => !f)} title="დაფის შემობრუნება" aria-label="დაფის შემობრუნება">
                 <IconFlip size={20} />
@@ -553,23 +549,5 @@ function SetupPanel({ setup, onChange, onStart }: { setup: Setup; onChange: (s: 
         {!supported() && <p className="pn-muted">ამ ბრაუზერში ძრავი ვერ ეშვება.</p>}
       </div>
     </Panel>
-  )
-}
-
-/** MoveList is the game's moves in numbered pairs. */
-function MoveList({ moves }: { moves: Played[] }) {
-  const rows: [Played, Played | undefined][] = []
-  for (let i = 0; i < moves.length; i += 2) rows.push([moves[i], moves[i + 1]])
-  return (
-    <ol className="bt-moves" aria-label="სვლები">
-      {rows.length === 0 && <li className="bt-empty">სვლა ჯერ არ გაკეთებულა.</li>}
-      {rows.map(([w, b], i) => (
-        <li key={i}>
-          <span className="bt-num">{i + 1}.</span>
-          <span className={i * 2 === moves.length - 1 ? 'is-last' : ''}>{w.san}</span>
-          <span className={i * 2 + 1 === moves.length - 1 ? 'is-last' : ''}>{b?.san ?? ''}</span>
-        </li>
-      ))}
-    </ol>
   )
 }

@@ -14,6 +14,11 @@ import { Panel, Stage } from '../shell/Stage'
 import { commandEnvelope, errorCode, type Msg } from '../lib/gateway'
 import { newer, type Color, type Snapshot } from '../lib/chess'
 import { useGateway, useSession } from '../lib/session'
+import { MoveList } from '../components/MoveList'
+import { hasGap } from '../lib/moveLog'
+import { useLiveMoves } from '../lib/useLiveMoves'
+import { offerNotes, useOfferNote } from '../lib/drawOffer'
+import { useTurnTitle } from '../lib/turnTitle'
 import { terminations } from '../lib/labels'
 import { seat as tournamentSeat, type Assignment } from '../lib/tournament'
 import { paused, PausedText } from '../lib/incident'
@@ -112,6 +117,11 @@ export function Game() {
       void gw.request({ type: 'game.unsubscribe', game_id: id }).catch(() => undefined)
     }
   }, [gw, id, take])
+
+  // The running game's moves, found from its snapshots (game.record answers only once it is over).
+  const moveLog = useLiveMoves(id, snap)
+  // What became of my own draw offer, once it is gone.
+  const offerNote = useOfferNote(myOffer, snap)
 
   // A board opened without the lobby (reload, link) learns its seat here:
   // from the Friendly match, or from the player's tournament assignments.
@@ -217,6 +227,8 @@ export function Game() {
   const myColor = seat.color
   const closeReport = useCallback(() => setReporting(false), [])
   const myTurn = !!snap && snap.status === 'GAME_STATUS_ACTIVE' && snap.side_to_move === myColor
+  // A hidden tab says in its title that the game waits for my move.
+  useTurnTitle(myTurn)
 
   // tryMove pre-checks a move with chess.js (only to stop an obviously
   // illegal one) and sends it; the server's snapshot stays the truth.
@@ -487,6 +499,7 @@ export function Game() {
                       </div>
                     </div>
                   )}
+                  {offerNote && !offer && <p className="pn-note" role="status">{offerNotes[offerNote]}</p>}
                   <div className="gm-row">
                     {!theirOffer && (
                       <button type="button" className="sh-btn sh-btn-glass sh-btn-lg" disabled={!!offer} onClick={() => void send('offer-draw')}>
@@ -514,6 +527,9 @@ export function Game() {
                 </div>
               )}
               {error && <p className="pn-error" role="alert">{error}</p>}
+              {!finished && moveLog && (
+                <MoveList moves={moveLog.moves} ply={moveLog.ply} note={hasGap(moveLog) ? 'ადრინდელი სვლები პარტიის შემდეგ გამოჩნდება' : undefined} />
+              )}
               <div className="gm-tools">
                 <button type="button" className="gm-tool" onClick={() => setFlipped((f) => !f)} title="დაფის შემობრუნება" aria-label="დაფის შემობრუნება">
                   <IconFlip size={20} />
