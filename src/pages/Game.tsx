@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import type { Api } from '@lichess-org/chessground/api'
 import type { Config } from '@lichess-org/chessground/config'
 import type { Key } from '@lichess-org/chessground/types'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Ground } from '../lib/Ground'
 import { castleTarget, cgColor, checkOf, destsOf, isPromotion, lastMove, turnOf, type PromotionRole } from '../lib/cg'
 import { PromotionPicker } from '../lib/PromotionPicker'
@@ -17,14 +17,16 @@ import { useGateway, useSession } from '../lib/session'
 import { terminations } from '../lib/labels'
 import { seat as tournamentSeat, type Assignment } from '../lib/tournament'
 import { paused, PausedText } from '../lib/incident'
-import type { Card } from '../lib/reads'
+import type { Card, GameRow } from '../lib/reads'
 import { PlayerCard } from '../shell/PlayerCard'
 import { ReportDialog } from './FairPlay'
-import { GameAnalysis } from './Analysis'
-import { ReviewGame } from './Review'
+import type { QuickStart } from './Lobby'
+import { againOf, RESULT_WAIT_MS, retryDelay, ratingLine, settled, type BackState, type GameState, type RatingLine, type StoredPool } from '../lib/postgame'
+import { poolKey } from '../lib/pools'
+import { poolOfGame, ratingOf } from '../lib/profile'
 
-type Seat = { color: Color | ''; opponent: string; tournament?: string }
-type Summary = { outcome: string; termination: string; opponent?: { player_id?: string }; finished_at?: string }
+type Seat = { color: Color | ''; opponent: string; tournament?: string; pool?: StoredPool }
+type Summary = Pick<GameRow, 'outcome' | 'termination' | 'opponent' | 'finished_at' | 'rated' | 'rating' | 'time_control' | 'tournament_id'>
 
 const outcomes: Record<string, string> = { WIN: 'შენ მოიგე!', DRAW: 'ფრე', LOSS: 'შენ წააგე' }
 const failures: Record<string, string> = {
@@ -50,6 +52,8 @@ export function Game() {
   const { id = '' } = useParams()
   const gw = useGateway()
   const { me } = useSession()
+  const nav = useNavigate()
+  const location = useLocation()
   const [snap, setSnap] = useState<Snapshot | null>(null)
   const [received, setReceived] = useState(Date.now())
   const [now, setNow] = useState(Date.now())
@@ -63,13 +67,13 @@ export function Game() {
   const [reporting, setReporting] = useState(false)
   const [resigning, setResigning] = useState(false)
   const [flipped, setFlipped] = useState(false)
-  const [closedResult, setClosedResult] = useState(false)
+  // Closed for good once the player went on to analysis, review or the moves (see keepClosed).
+  const [closedResult, setClosedResult] = useState(() => !!(location.state as GameState | null)?.resultClosed)
   const [moved, setMoved] = useState<Key[]>([])
   const [promoting, setPromoting] = useState<{ from: string; to: string } | null>(null)
-  // ანალიზი turns this finished game's board into the analysis board, here.
-  const [analysing, setAnalysing] = useState(false)
-  // მიმოხილვა does the same with game review.
-  const [reviewing, setReviewing] = useState(false)
+  // Still re-reading player.games for the result or a rated game's rating change.
+  const [waiting, setWaiting] = useState(true)
+  const [provisional, setProvisional] = useState(false)
   const snapRef = useRef<Snapshot | null>(null)
   const apiRef = useRef<Api | null>(null)
 
@@ -147,18 +151,45 @@ export function Game() {
   const opponent = opponentCard?.player?.handle ?? ''
   const opponentId = seat.opponent || summary?.opponent?.player_id || ''
 
-  // The result comes from the read model, which follows the game shortly.
+  // The result comes from the read model, which follows the game shortly;
+  // a rated game's rating change can follow a few seconds later, so the row
+  // is re-read until it has one, for at most RESULT_WAIT_MS. An aborted
+  // game is never listed. The rating's status (provisional or not) is on
+  // the player's card.
+  const over = snap?.status === 'GAME_STATUS_FINISHED'
+  const meId = me?.account_id
   useEffect(() => {
-    if (!finished || !me || summary) return
-    let tries = 0
-    const look = () =>
-      gw.request({ type: 'player.games', player_id: me.account_id, limit: 5 }).then((r) => {
-        const g = (r.payload as { games?: (Summary & { game_id: string })[] }).games?.find((x) => x.game_id === id)
-        if (g) setSummary(g)
-        else if (++tries < 10) setTimeout(look, 700)
-      })
+    if (!over || !meId) return
+    let live = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let n = 0
+    const until = Date.now() + RESULT_WAIT_MS
+    setWaiting(true)
+    const look = async () => {
+      const r = await gw.request({ type: 'player.games', player_id: meId, limit: 5 }).catch(() => null)
+      if (!live) return
+      const g = r && !errorCode(r) ? (r.payload as { games?: (Summary & { game_id: string })[] }).games?.find((x) => x.game_id === id) : undefined
+      if (g) setSummary(g)
+      if (settled(g)) {
+        setWaiting(false)
+        const pool = g?.rating?.display_rating ? poolOfGame(g) : undefined
+        if (pool)
+          void gw.request({ type: 'player.get', player_id: meId }).then((c) => {
+            const card = errorCode(c) ? undefined : (c.payload as { card?: Card } | undefined)?.card
+            if (live) setProvisional(ratingOf(card, pool)?.status === 'RATING_STATUS_PROVISIONAL')
+          }).catch(() => undefined)
+        return
+      }
+      const delay = retryDelay(n++)
+      if (Date.now() + delay > until) return setWaiting(false)
+      timer = setTimeout(() => void look(), delay)
+    }
     void look()
-  }, [finished, gw, id, me, summary])
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [over, gw, id, meId])
 
   const send = async (action: string, extra: Record<string, unknown> = {}) => {
     const s = snapRef.current
@@ -328,17 +359,35 @@ export function Game() {
   })
   const result = summary ? (outcomes[summary.outcome] ?? 'პარტია დასრულდა') : 'პარტია დასრულდა'
   const tone = snap.status === 'GAME_STATUS_ABORTED' ? 'neutral' : summary?.outcome === 'WIN' ? 'win' : summary?.outcome === 'LOSS' ? 'loss' : 'neutral'
-  const again = seat.tournament ? (
-    <Link className="sh-btn sh-btn-primary sh-btn-lg sh-btn-block" to={`/tournament/${seat.tournament}`}>ტურნირში დაბრუნება</Link>
+  const rating = ratingLine(summary, { aborted: snap.status === 'GAME_STATUS_ABORTED', waiting, provisional, ratedHint: seat.pool ? !!seat.pool.rated : undefined })
+  // "Play again" queues once more for the same pool, rated or casual as
+  // this game (the lobby starts the search from its router state); no
+  // rematch (launch scope: later). A tournament game goes back to its page.
+  const tournamentId = seat.tournament || summary?.tournament_id
+  const replay = tournamentId ? undefined : againOf(summary, seat.pool)
+  const again = tournamentId ? (
+    <Link className="sh-btn sh-btn-primary sh-btn-lg sh-btn-block" to={`/tournament/${tournamentId}`}>ტურნირში დაბრუნება</Link>
+  ) : replay ? (
+    <Link
+      className="sh-btn sh-btn-primary sh-btn-lg sh-btn-block"
+      to="/play/online"
+      state={{ pool: poolKey(replay.pool), rated: replay.rated, start: true } satisfies QuickStart}
+    >
+      კიდევ ერთი · {replay.label}{replay.rated ? '' : ' · ამხანაგური'}
+    </Link>
   ) : (
     <Link className="sh-btn sh-btn-primary sh-btn-lg sh-btn-block" to="/play/online">ახალი პარტია</Link>
   )
+  const toLobby = replay && <Link className="gm-link" to="/play/online">სხვა კონტროლის არჩევა</Link>
 
-  // The result card stays closed when the player comes back from analysis.
-  if (analysing && snap.status === 'GAME_STATUS_FINISHED')
-    return <GameAnalysis id={id} onBack={() => { setClosedResult(true); setAnalysing(false) }} />
-  if (reviewing && snap.status === 'GAME_STATUS_FINISHED')
-    return <ReviewGame id={id} onBack={() => { setClosedResult(true); setReviewing(false) }} />
+  // Analysis, review and the moves are pages of their own. This history
+  // entry remembers that the result was seen, so Back (or their ←) does not
+  // pop the card open again.
+  const fromGame = { fromGame: id } satisfies BackState
+  const keepClosed = () => {
+    setClosedResult(true)
+    nav(location.pathname, { replace: true, state: { resultClosed: true } satisfies GameState })
+  }
 
   return (
     <>
@@ -364,14 +413,16 @@ export function Game() {
                 <div className="st-result-badge">{tone === 'win' ? <IconMedal size={32} /> : tone === 'loss' ? <IconFlag size={32} /> : <IconHalf size={32} />}</div>
                 <h2>{snap.status === 'GAME_STATUS_ABORTED' ? 'პარტია გაუქმდა' : result}</h2>
                 <p className="st-result-why">{summary ? (terminations[summary.termination] ?? '') : '\u00a0'}</p>
+                {rating.kind !== 'none' && <p className="st-result-rating"><RatingNote line={rating} /></p>}
                 <div className="st-result-body">
                   {again}
                   {snap.status === 'GAME_STATUS_FINISHED' && (
                     <>
-                      <button type="button" className="sh-btn sh-btn-glass sh-btn-block" onClick={() => setReviewing(true)}><IconReview size={20} /> პარტიის მიმოხილვა</button>
-                      <button type="button" className="sh-btn sh-btn-glass sh-btn-block" onClick={() => setAnalysing(true)}><IconAnalysis size={20} /> ანალიზი</button>
+                      <Link className="sh-btn sh-btn-glass sh-btn-block" to={`/game/${id}/review`} state={fromGame} onClick={keepClosed}><IconReview size={20} /> პარტიის მიმოხილვა</Link>
+                      <Link className="sh-btn sh-btn-glass sh-btn-block" to={`/game/${id}/analysis`} state={fromGame} onClick={keepClosed}><IconAnalysis size={20} /> ანალიზი</Link>
                     </>
                   )}
+                  {toLobby}
                 </div>
               </div>
             </div>
@@ -401,15 +452,17 @@ export function Game() {
                     <span className="gm-status-text">
                       <b>{snap.status === 'GAME_STATUS_ABORTED' ? 'პარტია გაუქმდა' : result}</b>
                       {summary && <small>{terminations[summary.termination] ?? ''}</small>}
+                      {rating.kind !== 'none' && <RatingNote line={rating} />}
                     </span>
                   </div>
                   {again}
+                  {toLobby}
                   {snap.status === 'GAME_STATUS_FINISHED' && (
                     <>
-                      <button type="button" className="sh-btn sh-btn-glass sh-btn-lg sh-btn-block" onClick={() => setReviewing(true)}><IconReview size={22} /> პარტიის მიმოხილვა</button>
+                      <Link className="sh-btn sh-btn-glass sh-btn-lg sh-btn-block" to={`/game/${id}/review`} state={fromGame} onClick={keepClosed}><IconReview size={22} /> პარტიის მიმოხილვა</Link>
                       <div className="gm-row">
-                        <button type="button" className="sh-btn sh-btn-glass" onClick={() => setAnalysing(true)}><IconAnalysis size={20} /> ანალიზი</button>
-                        <Link className="sh-btn sh-btn-glass" to={`/game/${id}/moves`}><IconHistory size={20} /> სვლები და PGN</Link>
+                        <Link className="sh-btn sh-btn-glass" to={`/game/${id}/analysis`} state={fromGame} onClick={keepClosed}><IconAnalysis size={20} /> ანალიზი</Link>
+                        <Link className="sh-btn sh-btn-glass" to={`/game/${id}/moves`} onClick={keepClosed}><IconHistory size={20} /> სვლები და PGN</Link>
                       </div>
                     </>
                   )}
@@ -472,6 +525,23 @@ export function Game() {
         }
       />
     </>
+  )
+}
+
+/**
+ * RatingNote is the rating line of a finished rated game: "+165 → 1503"
+ * (the change in the win or loss colour, ? and წინასწარი for a provisional
+ * rating), or a muted note while the change is on its way or late.
+ */
+function RatingNote({ line }: { line: RatingLine }) {
+  if (line.kind === 'none') return null
+  if (line.kind === 'pending') return <span className="gm-rating is-muted" role="status">რეიტინგი ითვლება…</span>
+  if (line.kind === 'late') return <span className="gm-rating is-muted">რეიტინგი ჯერ არ განახლებულა — მალე პროფილში გამოჩნდება.</span>
+  return (
+    <span className="gm-rating" title={line.provisional ? 'წინასწარი რეიტინგი' : undefined}>
+      <span className={`gm-rating-delta is-${line.tone}`}>{line.deltaText}</span> → {line.afterText}
+      {line.provisional && <span className="gm-rating-note"> · წინასწარი</span>}
+    </span>
   )
 }
 

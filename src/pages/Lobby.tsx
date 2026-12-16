@@ -13,7 +13,7 @@ import { Avatar } from '../shell/Avatar'
 import { PlayerName } from '../components/PlayerName'
 
 type Ticket = { ticket_id: string; version: string; status: string; pool: { initial_ms: string; increment_ms: string; rated?: boolean } }
-type Match = { game_id?: string; status: string; color: string; opponent_player_id: string }
+type Match = { game_id?: string; status: string; color: string; opponent_player_id: string; pool?: Ticket['pool'] }
 type SearchState = { ticket?: Ticket; match?: Match }
 
 const failures: Record<string, string> = {
@@ -25,13 +25,17 @@ const failures: Record<string, string> = {
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
-/** remember keeps what the board page needs to know about a new game. */
+/** remember keeps what the board page needs to know about a new game (its pool feeds "play again"). */
 export function rememberGame(gameId: string, m: Match) {
-  sessionStorage.setItem(`game:${gameId}`, JSON.stringify({ color: m.color, opponent: m.opponent_player_id }))
+  sessionStorage.setItem(`game:${gameId}`, JSON.stringify({ color: m.color, opponent: m.opponent_player_id, pool: m.pool }))
 }
 
-/** What the home page's quick start hands to this page. */
-export type QuickStart = { pool?: string; start?: boolean }
+/**
+ * What the home page's quick start and a finished game's "play again" hand
+ * to this page: the pool, rated or casual (else the stored choice), and
+ * whether to start the search at once.
+ */
+export type QuickStart = { pool?: string; rated?: boolean; start?: boolean }
 
 type Tab = 'new' | 'games' | 'players'
 
@@ -49,7 +53,7 @@ export function Lobby() {
   const card = useMyCard()
   const [state, setState] = useState<SearchState>({})
   const [pool, setPool] = useState<Pool>(() => byKey(quick.pool) ?? storedRecent()[0] ?? DEFAULT_POOL)
-  const [rated, setRated] = useState(storedRated)
+  const [rated, setRated] = useState(() => quick.rated ?? storedRated())
   const [picking, setPicking] = useState(false)
   const [tab, setTab] = useState<Tab>('new')
   const [error, setError] = useState('')
@@ -100,7 +104,8 @@ export function Lobby() {
     [gw, apply],
   )
 
-  // The home page's "Start" arrives with a pool and starts the search once;
+  // The home page's "Start" (or a finished game's "play again") arrives with
+  // a pool and starts the search once;
   // the state is cleared so a reload or Back does not queue again.
   useEffect(() => {
     if (!quick.start || started.current) return
