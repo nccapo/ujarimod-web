@@ -1,6 +1,20 @@
-import { poolLabel } from './chess'
+import { poolLabel, type Color } from './chess'
 import { byKey, poolKey, type Pool } from './pools'
 import type { GameRow } from './reads'
+import { pgnResult, type GameRecord } from './pgn'
+
+/** Use the authoritative record as soon as it is available; projections can lag. */
+export function resultDetails(record: GameRecord | null, color: Color | '', row: Pick<GameRow, 'outcome' | 'termination'> | null, playerId?: string) {
+  const side = color || (playerId && record?.white_player_id === playerId ? 'COLOR_WHITE' : playerId && record?.black_player_id === playerId ? 'COLOR_BLACK' : '')
+  const result = record?.result ?? ''
+  const outcome = result === 'GAME_RESULT_DRAW' ? 'DRAW'
+    : side && (result === 'GAME_RESULT_WHITE_WIN' || result === 'GAME_RESULT_BLACK_WIN')
+      ? ((result === 'GAME_RESULT_WHITE_WIN') === (side === 'COLOR_WHITE') ? 'WIN' : 'LOSS')
+      : row?.outcome ?? ''
+  const inferred = outcome === 'DRAW' ? 'GAME_RESULT_DRAW' : side && (outcome === 'WIN' || outcome === 'LOSS')
+    ? ((outcome === 'WIN') === (side === 'COLOR_WHITE') ? 'GAME_RESULT_WHITE_WIN' : 'GAME_RESULT_BLACK_WIN') : ''
+  return { outcome, score: pgnResult[result] ?? pgnResult[inferred] ?? '', termination: record?.termination || row?.termination || '' }
+}
 
 // Pure helpers for the finished-game parts of /game/:id: the rating line
 // under the result, how long to wait for it, the one-tap "play again" and
