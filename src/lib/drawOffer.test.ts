@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { followOffer, offerNotes, type MyOffer } from './drawOffer'
+import { followOffer, offerNotes, offerOwner, type MyOffer } from './drawOffer'
 
 const active = (ply: number, offer?: string) => ({ status: 'GAME_STATUS_ACTIVE', ply, open_draw_offer_id: offer })
 
@@ -55,5 +55,29 @@ describe('followOffer', () => {
   it('has Georgian text for each note', () => {
     expect(offerNotes.expired).toContain('სვლა')
     expect(offerNotes.declined).toContain('უარი')
+  })
+})
+
+describe('offerOwner', () => {
+  const snap = (id?: string, side?: string) => ({ status: 'GAME_STATUS_ACTIVE', ply: 8, open_draw_offer_id: id, open_draw_offer_side: side })
+
+  it('has no owner without an open offer', () => {
+    expect(offerOwner(snap(), 'COLOR_WHITE', 'o1')).toBe('none')
+    expect(offerOwner(null, 'COLOR_WHITE', '')).toBe('none')
+  })
+
+  it('knows my own offer after a reload from the offering side', () => {
+    expect(offerOwner(snap('o1', 'COLOR_WHITE'), 'COLOR_WHITE', '')).toBe('mine')
+    expect(offerOwner(snap('o1', 'COLOR_BLACK'), 'COLOR_WHITE', '')).toBe('theirs')
+  })
+
+  it('waits for the seat before deciding by side', () => {
+    expect(offerOwner(snap('o1', 'COLOR_BLACK'), undefined, '')).toBe('unknown')
+  })
+
+  it('falls back to the remembered id when the server names no side', () => {
+    expect(offerOwner(snap('o1'), 'COLOR_WHITE', 'o1')).toBe('mine')
+    expect(offerOwner(snap('o1', 'COLOR_UNSPECIFIED'), 'COLOR_WHITE', 'o1')).toBe('mine')
+    expect(offerOwner(snap('o2'), 'COLOR_WHITE', 'o1')).toBe('theirs')
   })
 })

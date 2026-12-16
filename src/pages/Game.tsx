@@ -17,7 +17,7 @@ import { useGateway, useSession } from '../lib/session'
 import { MoveList } from '../components/MoveList'
 import { hasGap } from '../lib/moveLog'
 import { useLiveMoves } from '../lib/useLiveMoves'
-import { offerNotes, useOfferNote } from '../lib/drawOffer'
+import { offerNotes, offerOwner, rememberedOffer, rememberOffer, useOfferNote } from '../lib/drawOffer'
 import { useTurnTitle } from '../lib/turnTitle'
 import { terminations } from '../lib/labels'
 import { seat as tournamentSeat, type Assignment } from '../lib/tournament'
@@ -67,7 +67,9 @@ export function Game() {
   const [opponentCard, setOpponentCard] = useState<Card | null | undefined>(undefined)
   const [preview, setPreview] = useState<string | null>(null) // optimistic FEN while a move is in flight
   const [error, setError] = useState('')
-  const [myOffer, setMyOffer] = useState('')
+  // My own draw offer's id: from the offer-draw reply, or after a reload from
+  // the snapshot (its offering side) or what this tab remembered.
+  const [myOffer, setMyOffer] = useState(() => rememberedOffer(id))
   const [summary, setSummary] = useState<Summary | null>(null)
   const [reporting, setReporting] = useState(false)
   const [resigning, setResigning] = useState(false)
@@ -220,11 +222,21 @@ export function Game() {
       setError(failures[c] ?? `შეცდომა: ${c}`)
       return false
     }
-    if (p?.offer_id) setMyOffer(p.offer_id)
+    if (p?.offer_id) {
+      setMyOffer(p.offer_id)
+      rememberOffer(id, p.offer_id)
+    }
     return true
   }
 
   const myColor = seat.color
+  // Whose the open draw offer is. After a reload my own pending offer is
+  // taken up again, so its note still follows it (see useOfferNote).
+  const owner = offerOwner(snap, myColor, myOffer)
+  const openOffer = snap?.open_draw_offer_id ?? ''
+  useEffect(() => {
+    if (owner === 'mine' && openOffer && openOffer !== myOffer) setMyOffer(openOffer)
+  }, [owner, openOffer, myOffer])
   const closeReport = useCallback(() => setReporting(false), [])
   const myTurn = !!snap && snap.status === 'GAME_STATUS_ACTIVE' && snap.side_to_move === myColor
   // A hidden tab says in its title that the game waits for my move.
@@ -335,7 +347,7 @@ export function Game() {
   const bottom: Color = orientation === 'black' ? 'COLOR_BLACK' : 'COLOR_WHITE'
   const top: Color = bottom === 'COLOR_WHITE' ? 'COLOR_BLACK' : 'COLOR_WHITE'
   const offer = snap.open_draw_offer_id ?? ''
-  const theirOffer = !!offer && offer !== myOffer
+  const theirOffer = owner === 'theirs'
   const running = snap.status === 'GAME_STATUS_ACTIVE'
   const mat = material(snap.fen)
   const taken = (c: Color) => {
@@ -503,7 +515,7 @@ export function Game() {
                   <div className="gm-row">
                     {!theirOffer && (
                       <button type="button" className="sh-btn sh-btn-glass sh-btn-lg" disabled={!!offer} onClick={() => void send('offer-draw')}>
-                        <IconHalf size={22} /> {offer ? 'ფრე შეთავაზებულია' : 'ფრე'}
+                        <IconHalf size={22} /> {owner === 'mine' ? 'ფრე შეთავაზებულია' : 'ფრე'}
                       </button>
                     )}
                     {resigning ? (

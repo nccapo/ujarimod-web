@@ -11,6 +11,8 @@ export type Snapshot = {
   side_to_move: Color
   clocks?: { white_remaining_ms?: string; black_remaining_ms?: string }
   open_draw_offer_id?: string
+  // Who made the open draw offer (absent from older servers and when none is open).
+  open_draw_offer_side?: Color | 'COLOR_UNSPECIFIED'
 }
 
 export const pools = [

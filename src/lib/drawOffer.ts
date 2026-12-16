@@ -18,7 +18,58 @@ export const offerNotes: Record<OfferNote, string> = {
   declined: 'მეტოქემ ფრეზე უარი თქვა',
 }
 
-type OfferSnapshot = { status: string; ply?: number; open_draw_offer_id?: string }
+type OfferSnapshot = { status: string; ply?: number; open_draw_offer_id?: string; open_draw_offer_side?: string }
+
+/** OfferOwner says whose the open draw offer is, as far as the page can tell. */
+export type OfferOwner = 'none' | 'mine' | 'theirs' | 'unknown'
+
+/**
+ * offerOwner decides whose the snapshot's open offer is. The snapshot names
+ * the offering side (open_draw_offer_side); compared with the player's seat,
+ * that holds across a reload. Until the seat is known the owner is unknown,
+ * and the page offers neither accepting nor a new offer. A server that does
+ * not name the side yet leaves only the ids: the offer the page made
+ * (remembered for the tab, see rememberOffer) is mine, any other theirs.
+ */
+export function offerOwner(s: OfferSnapshot | null, myColor: string | undefined, myOffer: string): OfferOwner {
+  const id = s?.open_draw_offer_id ?? ''
+  if (!id) return 'none'
+  if (id === myOffer) return 'mine'
+  const side = s?.open_draw_offer_side
+  if (side === 'COLOR_WHITE' || side === 'COLOR_BLACK') {
+    if (!myColor) return 'unknown'
+    return side === myColor ? 'mine' : 'theirs'
+  }
+  return 'theirs'
+}
+
+const store = (): Storage | null => {
+  try {
+    return sessionStorage
+  } catch {
+    return null
+  }
+}
+
+const offerKey = (gameId: string) => `draw-offer:${gameId}`
+
+/** rememberOffer keeps the id of the player's own offer for the tab, by game. */
+export function rememberOffer(gameId: string, offerId: string) {
+  try {
+    store()?.setItem(offerKey(gameId), offerId)
+  } catch {
+    // A full or blocked storage only loses the fallback.
+  }
+}
+
+/** rememberedOffer is the id rememberOffer kept for the game, or ''. */
+export function rememberedOffer(gameId: string): string {
+  try {
+    return store()?.getItem(offerKey(gameId)) ?? ''
+  } catch {
+    return ''
+  }
+}
 
 /**
  * followOffer takes the next snapshot. While the offer is open it remembers
