@@ -1,17 +1,20 @@
 /* The player shell in the Chessing look (design/game.html): warm near-black,
    cream text, one gold accent, rounded icon tiles, a sand-and-bronze board.
-   BPG Banner Caps for all text, clocks and numbers included (styles.css
-   loads it; its digits are all one width). Noto Sans Georgian, Inter and
-   JetBrains Mono stay behind it for any character it lacks. Dark is the default; the light look appears only when
+   Text is set in Noto Sans Georgian (Inter for any Latin it lacks), numbers
+   in JetBrains Mono. BPG Banner Caps (styles.css loads it; its digits are
+   all one width) is the display face only: page and section titles,
+   buttons, the sidebar links and the clocks, listed in "Display face" at
+   the end of this file. It is all capitals, so it must not carry running
+   text. Dark is the default; the light look appears only when
    the player picks "light" in Settings (data-theme="light"). Every colour
    below goes through these variables. */
 
 .shell {
   --sb-w: 232px;
-  --sh-font: 'BPG Banner Caps', 'Inter', 'Noto Sans Georgian', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --sh-ka: 'BPG Banner Caps', 'Noto Sans Georgian', 'Inter', system-ui, sans-serif;
-  --sh-mono: 'BPG Banner Caps', 'JetBrains Mono', ui-monospace, Menlo, monospace;
-  --sh-display: 'BPG Banner Caps', 'Outfit', 'Inter', sans-serif;
+  --sh-font: 'Noto Sans Georgian', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sh-ka: 'Noto Sans Georgian', 'Inter', system-ui, sans-serif;
+  --sh-mono: 'JetBrains Mono', 'Noto Sans Georgian', ui-monospace, Menlo, monospace;
+  --sh-display: 'BPG Banner Caps', 'Noto Sans Georgian', 'Inter', sans-serif;
   --sh-ease: cubic-bezier(.2, .8, .2, 1);
 
   --sh-page: #12100D;
@@ -754,3 +757,16 @@ img.sh-avatar.is-img { display: block; object-fit: cover; background: #0B2F44; }
 @media (prefers-reduced-motion: reduce) {
   .shell *, .shell *::before, .shell *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+
+/* ---------- Display face ----------
+   The only places BPG Banner Caps appears (see the note at the top). Each
+   selector repeats the rule that sets its size, so it wins on order. */
+.shell .sh-link,
+.shell .sh-fly-title,
+.shell .sh-btn,
+.shell .sh-page button:not([class]), .shell .sh-page .button, .shell .sh-page button.on, .shell .sh-page button.secondary,
+.shell .pn-title, .shell .sh-page h1,
+.shell .sh-h2, .shell .sh-page h2,
+.st-result h2,
+.rp-title,
+.st-clock { font-family: var(--sh-display); }
