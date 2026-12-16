@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { BoardView } from '../lib/Ground'
 import { commandEnvelope, errorCode, type Msg } from '../lib/gateway'
-import { byKey, DEFAULT_POOL, groups, poolKey, storedRated, storedRecent, storeRated, storeRecent, timeName, type Pool } from '../lib/pools'
+import { byKey, DEFAULT_POOL, groups, poolKey, storedRated, storedRecent, storedShelf, storeRated, storeRecent, timeName, type Pool } from '../lib/pools'
 import { validPrefix } from '../lib/reads'
 import { useGateway, useSession } from '../lib/session'
 import { rating, useMyCard, useMyGames } from '../lib/useMyCard'
@@ -172,7 +172,7 @@ export function Lobby() {
                 <div className="po-grid">
                   <Rated rated={rated} onChange={setRated} />
                   <Section icon={<IconRecent size={18} />} label="ბოლოს ნათამაშები">
-                    {storedRecent().map((p) => (
+                    {storedShelf().map((p) => (
                       <TimeButton key={poolKey(p)} p={p} on={poolKey(p) === poolKey(pool)} onClick={() => (setPool(p), setPicking(false))} />
                     ))}
                   </Section>

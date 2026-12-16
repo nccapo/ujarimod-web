@@ -324,9 +324,14 @@ function MeRow({ me, note }: { me: Me; note?: string }) {
   )
 }
 
-/** MeRated reads the player's card (it needs the gateway) for MeRow's rating. */
+/**
+ * MeRated reads the player's card (it needs the gateway) for MeRow's rating.
+ * The sidebar outlives pages, so the card re-reads on a new page and when
+ * the tab is shown again (throttled), or a rating won on the board stays old.
+ */
 function MeRated({ me }: { me: Me }) {
-  const blitz = rating(useMyCard(), 'RATING_POOL_BLITZ')
+  const { pathname } = useLocation()
+  const blitz = rating(useMyCard(pathname), 'RATING_POOL_BLITZ')
   return <MeRow me={me} note={blitz ? `${blitz.display_rating} · Blitz` : undefined} />
 }
 
