@@ -344,6 +344,61 @@ test('tournaments: the Challenger filter, kept in the URL; a full tab says it ma
   await expect(page.getByText(/ნაჩვენებია ამ ჩანართის \d+ უახლესი/)).toHaveCount(0)
 })
 
+test('tables: sort by column with the mouse and the keyboard, aria-sort, back to the default order', async () => {
+  // The open tab has at least the two tournaments of the Challenger test.
+  await page.goto('/admin/tournaments?tab=open')
+  const names = page.locator('tbody tr td:first-child a')
+  await expect(names.first()).toBeVisible()
+  const start = page.getByRole('columnheader', { name: 'დაწყება' })
+  const name = page.getByRole('columnheader', { name: 'სახელი' })
+  // The default order is Tournament's: newest start first.
+  await expect(start).toHaveAttribute('aria-sort', 'descending')
+  await expect(name).not.toHaveAttribute('aria-sort')
+  const loaded = await names.allTextContents()
+  // Sorted as the page sorts: the browser's own collation for 'ka' (Chrome's
+  // puts Latin before Georgian; Node's ICU does the opposite).
+  const kaSort = (xs: string[]) => page.evaluate((v) => [...v].sort((a, b) => a.localeCompare(b, 'ka', { sensitivity: 'base', numeric: true })), xs)
+  const byName = await kaSort(loaded)
+
+  await name.getByRole('button').click()
+  await expect(name).toHaveAttribute('aria-sort', 'ascending')
+  await expect(start).not.toHaveAttribute('aria-sort')
+  await expect(names).toHaveText(byName)
+  await expect(page.getByText('დალაგებულია სვეტით „სახელი“, ზრდადობით.')).toBeVisible()
+  await page.screenshot({ path: 'test-results/tables-sorted-by-name.png', fullPage: true })
+
+  // The keyboard: the header is a button.
+  await name.getByRole('button').focus()
+  await page.keyboard.press('Enter')
+  await expect(name).toHaveAttribute('aria-sort', 'descending')
+  // Descending reverses the comparison; equal names keep the loaded order.
+  await expect(names).toHaveText(await page.evaluate((v) => [...v].sort((a, b) => b.localeCompare(a, 'ka', { sensitivity: 'base', numeric: true })), loaded))
+  await page.keyboard.press('Space')
+  await expect(name).not.toHaveAttribute('aria-sort')
+  await expect(start).toHaveAttribute('aria-sort', 'descending')
+  await expect(names).toHaveText(loaded)
+
+  // A sort can be undone from the note too; the Challenger filter keeps it.
+  await page.getByRole('button', { name: 'მონაწილე' }).click()
+  await expect(page.getByRole('columnheader', { name: 'მონაწილე' })).toHaveAttribute('aria-sort', 'descending')
+  await page.getByRole('group', { name: 'ტურნირის სახე' }).getByRole('button', { name: /^Challenger/ }).click()
+  await expect(page.getByRole('columnheader', { name: 'მონაწილე' })).toHaveAttribute('aria-sort', 'descending')
+  await page.getByRole('button', { name: 'საწყისი რიგი' }).click()
+  await expect(start).toHaveAttribute('aria-sort', 'descending')
+  await expect(page.getByText(/დალაგებულია სვეტით/)).toHaveCount(0)
+
+  // The audit sorts its loaded page by action.
+  await page.goto('/admin/audit')
+  const action = page.getByRole('columnheader', { name: 'ქმედება' })
+  await expect(page.getByRole('columnheader', { name: 'დრო' })).toHaveAttribute('aria-sort', 'descending')
+  await action.getByRole('button').click()
+  await expect(action).toHaveAttribute('aria-sort', 'ascending')
+  const actions = await page.locator('tbody tr td:nth-child(4)').allTextContents()
+  expect(actions.length).toBeGreaterThan(1)
+  expect(actions).toEqual(await kaSort(actions))
+  await page.screenshot({ path: 'test-results/tables-audit-by-action.png', fullPage: true })
+})
+
 test('fair play: decide, revoke and restore a sanction, version conflict, revise', async () => {
   const [a, b] = [await player('fa'), await player('fb')]
   const { gameId, white, black } = await finishedFriendly(a, b)

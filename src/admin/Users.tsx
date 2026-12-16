@@ -14,6 +14,7 @@ import {
   OrganizerRole,
   reasonOK,
   roleLabels,
+  SearchLimit,
   searchKind,
   statusLabels,
   type AccountCard,
@@ -35,8 +36,10 @@ import { DELETED_LABEL } from '../lib/deleted'
 import { caseKindLabels, scopeLabels } from '../lib/fairplay'
 import { groupKey } from '../lib/login'
 import { useGateway, useSession } from '../lib/session'
+import { type Columns } from '../lib/sort'
 import { Actor, AccountName } from './people'
 import { rememberRefs, useAccountRefs } from './refs'
+import { SortNote, SortTh, useSort } from './Sort'
 import { Confirm, Empty, Notice, PageHead, SkeletonRows, TextArea, useOnline, when } from './ui'
 
 // Users (bible: admin-design-brief.md §5 "Users", "Account suspension",
@@ -71,6 +74,19 @@ function Totp({ a }: { a: Pick<AccountRow, 'totp_enrolled' | 'roles'> }) {
 
 const handleOf = (a: Pick<AccountRow, 'handle' | 'closed'>) =>
   a.closed ? <span className="deleted-player">{DELETED_LABEL}</span> : a.handle || <span className="ua-muted">—</span>
+
+type UCol = 'handle' | 'email' | 'status' | 'last' | 'created'
+// Identity's order is the default: the newest accounts for an empty search
+// (the created column), else the shortest matching handle first (no column).
+const searchColumns: Columns<AccountRow, UCol> = {
+  handle: { label: 'მეტსახელი', kind: 'text', get: (a) => (a.closed ? DELETED_LABEL : a.handle) },
+  email: { label: 'ელფოსტა', kind: 'text', get: (a) => a.email },
+  status: { label: 'სტატუსი', kind: 'text', get: (a) => statusLabels[a.status]?.label ?? a.status },
+  last: { label: 'ბოლო შესვლა', kind: 'time', get: (a) => a.last_sign_in_at },
+  created: { label: 'შეიქმნა', kind: 'time', get: (a) => a.created_at },
+}
+
+const newestFirst = { key: 'created', dir: 'desc' } as const
 
 const searchHints: Record<string, string> = {
   newest: 'ბოლოს შექმნილი ანგარიშები',
@@ -115,6 +131,7 @@ export function Users() {
     setParams(v ? { q: v } : {})
   }
   const kind = searchKind(typed)
+  const sorted = useSort(rows, searchColumns, searchKind(q) === 'newest' ? newestFirst : null)
 
   return (
     <>
@@ -138,12 +155,12 @@ export function Users() {
           <table className="ua-table" style={{ minWidth: 1040 }}>
             <thead>
               <tr>
-                <th scope="col">მეტსახელი</th><th scope="col">ელფოსტა</th><th scope="col">სტატუსი</th><th scope="col">როლები</th>
-                <th scope="col">TOTP</th><th scope="col">ბოლო შესვლა</th><th scope="col">შეიქმნა</th>
+                <SortTh s={sorted} k="handle" /><SortTh s={sorted} k="email" /><SortTh s={sorted} k="status" /><th scope="col">როლები</th>
+                <th scope="col">TOTP</th><SortTh s={sorted} k="last" /><SortTh s={sorted} k="created" />
               </tr>
             </thead>
             <tbody>
-              {rows === null ? <SkeletonRows cols={7} /> : rows.map((a) => (
+              {sorted.rows === null ? <SkeletonRows cols={7} /> : sorted.rows.map((a) => (
                 <tr key={a.account_id} onClick={() => nav(`/admin/users/${a.account_id}`)}>
                   <td>
                     <Link className="ua-rowlink" to={`/admin/users/${a.account_id}`} onClick={(e) => e.stopPropagation()}>{handleOf(a)}</Link>
@@ -160,7 +177,8 @@ export function Users() {
           </table>
         </div>
       )}
-      <p className="ua-hint">დრო Asia/Tbilisi-ით. ნაჩვენებია მაქსიმუმ 20 შედეგი.</p>
+      <SortNote s={sorted} partial={(rows?.length ?? 0) >= SearchLimit} />
+      <p className="ua-hint">დრო Asia/Tbilisi-ით. ნაჩვენებია მაქსიმუმ {SearchLimit} შედეგი.</p>
     </>
   )
 }
