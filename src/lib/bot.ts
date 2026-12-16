@@ -5,8 +5,8 @@ import type { GameRecord } from './pgn'
 
 // Playing against a bot: Stockfish in the player's browser, the same
 // vendored engine as analysis (browser-analysis §0). A bot game never
-// reaches the server: it is unrated, not stored, and lives only on the
-// page. So here, unlike a platform game, chess.js does decide the result
+// reaches the server: it is unrated and kept only in this browser (see
+// botSave). So here, unlike a platform game, chess.js does decide the result
 // (mate, stalemate and the draw rules); there is no server snapshot to
 // trust instead.
 
