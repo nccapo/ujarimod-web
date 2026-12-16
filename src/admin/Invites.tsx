@@ -21,8 +21,10 @@ import {
   type Invite,
 } from '../lib/invites'
 import { useSession } from '../lib/session'
+import { type Columns } from '../lib/sort'
 import { Actor } from './people'
 import { useAccountRefs } from './refs'
+import { SortNote, SortTh, useSort } from './Sort'
 import { Confirm, Empty, Field, Notice, PageHead, SkeletonRows, Tabs, TextArea, when } from './ui'
 
 // Invitations (admin plan Phase 2, item 1): the closed beta is invite-only
@@ -37,6 +39,17 @@ type Msg = { tone: 'success' | 'warning'; text: string }
 function StatusBadge({ i }: { i: Invite }) {
   const s = inviteStatusLabels[i.status] ?? { label: i.status, tone: 'neutral' }
   return <span className={`ua-badge ua-badge--${s.tone}`}>{s.label}</span>
+}
+
+type ICol = 'note' | 'status' | 'uses' | 'expires' | 'created'
+// Identity lists invites newest first, a page at a time; sorting covers the loaded pages.
+const inviteColumns: Columns<Invite, ICol> = {
+  note: { label: 'ვისთვის', kind: 'text', get: (i) => i.note },
+  status: { label: 'სტატუსი', kind: 'text', get: (i) => inviteStatusLabels[i.status]?.label ?? i.status },
+  uses: { label: 'გამოყენება', kind: 'number', get: (i) => i.uses },
+  // No expiry sorts last, like an empty cell.
+  expires: { label: 'ვადა', kind: 'time', first: 'asc', get: (i) => i.expires_at },
+  created: { label: 'შეიქმნა', kind: 'time', get: (i) => i.created_at },
 }
 
 export function Invites() {
@@ -112,6 +125,7 @@ export function Invites() {
     }))
   }
 
+  const sorted = useSort(rows, inviteColumns, { key: 'created', dir: 'desc' })
   return (
     <>
       <PageHead crumbs={['მოწვევები']} title="მოწვევები"
@@ -134,12 +148,12 @@ export function Invites() {
           <table className="ua-table" style={{ minWidth: 960 }}>
             <thead>
               <tr>
-                <th scope="col">ვისთვის</th><th scope="col">სტატუსი</th><th scope="col">გამოყენება</th><th scope="col">ვადა</th>
-                <th scope="col">შეიქმნა</th><th scope="col">შექმნა</th><th scope="col"><span className="ua-visually-hidden">ქმედება</span></th>
+                <SortTh s={sorted} k="note" /><SortTh s={sorted} k="status" /><SortTh s={sorted} k="uses" /><SortTh s={sorted} k="expires" />
+                <SortTh s={sorted} k="created" /><th scope="col">შექმნა</th><th scope="col"><span className="ua-visually-hidden">ქმედება</span></th>
               </tr>
             </thead>
             <tbody>
-              {rows === null ? <SkeletonRows cols={7} /> : rows.map((i) => (
+              {sorted.rows === null ? <SkeletonRows cols={7} /> : sorted.rows.map((i) => (
                 <tr key={i.invite_id}>
                   <td style={{ maxWidth: 320, overflowWrap: 'anywhere' }}>{i.note}</td>
                   <td>
@@ -161,6 +175,7 @@ export function Invites() {
           </table>
         </div>
       )}
+      <SortNote s={sorted} partial={!!cursor} />
       {cursor && rows !== null && (
         <div className="ua-actions">
           <button type="button" className="ua-btn ua-btn--secondary" disabled={more} onClick={() => void loadMore()}>

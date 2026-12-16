@@ -9,8 +9,10 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   Account,
   admin,
+  BLITZ,
   finishedFriendly,
   freshTOTP,
+  identityCLI,
   liveFriendly,
   mailCode,
   markMailSeen,
@@ -188,6 +190,213 @@ test('verifications: approve and reject Organizer applications', async () => {
 
   const me = await yes.api('/v1/me', { method: 'GET', auth: true })
   expect(JSON.stringify(me)).toMatch(/APPROVED|organizer/i)
+})
+
+/** organizer makes an Organizer (a new account, or one given): it applies and `ops` approves over the API. */
+async function organizer(who: string | Account): Promise<Account> {
+  const a = typeof who === 'string' ? await new Account(who).signup() : who
+  // ops signed in at the start of the file; its access token lasts 10 minutes.
+  ops.token = (await ops.api<{ access_token: string }>('/v1/session/refresh')).access_token
+  const req = await a.api('/v1/verifications/organizer', { auth: true, body: { first_name: 'Org', last_name: `Smoke${RUN}`, phone: '+995555123456', email: a.email } })
+  const queue = await ops.api<{ requests: { request_id: string; version: number }[] }>('/v1/admin/verifications?status=SUBMITTED&kind=ORGANIZER', { method: 'GET', auth: true })
+  const v = queue.requests.find((r) => r.request_id === req.request_id)!
+  await ops.api(`/v1/admin/verifications/${v.request_id}/decision`, { auth: true, body: { decision: 'APPROVE', reason: '', expected_version: v.version } })
+  return a
+}
+
+const card = (who: Account) => ops.api<{ roles: string[]; organizer_status: string; audit: { action: string; detail: { reason?: string } }[] }>(
+  `/v1/admin/accounts/${who.id}`, { method: 'GET', auth: true })
+
+test('users: suspend Organizer status from the card; a stale dialog is refused', async () => {
+  const org = await organizer('org')
+  await page.goto(`/admin/users/${org.id}`)
+  await expect(page.getByRole('heading', { name: org.handle, level: 1 })).toBeVisible()
+  const panel = page.getByRole('region', { name: /ორგანიზატორის სტატუსი/ })
+  await expect(panel.getByText('ორგანიზატორი', { exact: true })).toBeVisible()
+  await panel.getByRole('button', { name: 'ორგანიზატორის სტატუსის შეჩერება' }).click()
+  await expect(dialog().getByText('მინიჭებული ქულები რჩება.', { exact: false })).toBeVisible()
+  await expect(dialog().getByRole('button', { name: 'ორგანიზატორის სტატუსის შეჩერება' })).toBeDisabled()
+  await reason(`smoke ${RUN}: organizer suspended`)
+  await page.screenshot({ path: 'test-results/organizer-suspend-dialog.png' })
+  await dialog().getByRole('button', { name: 'ორგანიზატორის სტატუსის შეჩერება' }).click()
+  await expect(page.getByText(`@${org.handle}: ორგანიზატორის სტატუსი შეჩერდა`)).toBeVisible()
+  // The card is re-read: the role is gone, the status is suspended, the button is gone, the audit has the row.
+  await expect(panel.getByText('შეჩერებულია', { exact: true })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'ორგანიზატორის სტატუსის შეჩერება' })).toHaveCount(0)
+  const row = page.getByRole('row').filter({ hasText: 'ორგანიზატორის შეჩერება' })
+  await expect(row.getByRole('cell', { name: `smoke ${RUN}: organizer suspended` })).toBeVisible()
+  await page.screenshot({ path: 'test-results/organizer-suspended-card.png', fullPage: true })
+  const after = await card(org)
+  expect(after.roles).not.toContain('organizer')
+  expect(after.organizer_status).toBe('SUSPENDED')
+  expect(after.audit.some((x) => x.action === 'organizer-suspended' && x.detail.reason === `smoke ${RUN}: organizer suspended`)).toBe(true)
+
+  // Another admin suspends while this dialog is open: Identity answers not_organizer and the card is re-read.
+  const late = await organizer('orglate')
+  await page.goto(`/admin/users/${late.id}`)
+  await page.getByRole('button', { name: 'ორგანიზატორის სტატუსის შეჩერება' }).click()
+  await reason(`smoke ${RUN}: too late`)
+  await ops.api(`/v1/admin/organizers/${late.id}/suspend`, { auth: true, body: { reason: `smoke ${RUN}: first` } })
+  await dialog().getByRole('button', { name: 'ორგანიზატორის სტატუსის შეჩერება' }).click()
+  await expect(dialog().getByText('ანგარიში უკვე აღარ არის ორგანიზატორი')).toBeVisible()
+  await dialog().getByRole('button', { name: 'უკან დაბრუნება' }).click()
+  await expect(page.getByRole('region', { name: /ორგანიზატორის სტატუსი/ }).getByText('შეჩერებულია', { exact: true })).toBeVisible()
+})
+
+test('users: an admin who is also an Organizer cannot suspend their own Organizer status', async ({ browser }) => {
+  // Only an admin opens a user card, so the Organizer viewing their own card is an admin too.
+  // Its own browser context keeps the shared page signed in as `ui`.
+  const self = await admin('selforg', false)
+  await organizer(self)
+  const ctx = await browser.newContext()
+  const p = await ctx.newPage()
+  p.on('pageerror', (e) => console.log(`page error: ${e.message}`))
+  await signIn(p, self)
+  await expect(p.getByRole('heading', { name: 'დამატებითი დაცვა' })).toBeVisible()
+  await p.getByLabel('კოდი').fill(await freshTOTP(self.totpSecret))
+  await p.getByRole('button', { name: 'დადასტურება' }).click()
+  await p.waitForURL('**/home')
+
+  await p.goto(`/admin/users/${self.id}`)
+  await expect(p.getByRole('heading', { name: self.handle, level: 1 })).toBeVisible()
+  await expect(p.getByText('ეს შენი ანგარიშია')).toBeVisible()
+  const panel = p.getByRole('region', { name: /ორგანიზატორის სტატუსი/ })
+  await expect(panel.getByText('ორგანიზატორი', { exact: true })).toBeVisible()
+  const suspend = panel.getByRole('button', { name: 'ორგანიზატორის სტატუსის შეჩერება' })
+  await expect(suspend).toBeDisabled()
+  await expect(panel.getByText('საკუთარ ანგარიშზე გამორთულია.')).toBeVisible()
+  await suspend.click({ force: true })
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await p.screenshot({ path: 'test-results/organizer-own-card.png', fullPage: true })
+  await ctx.close()
+
+  // Nothing changed: the role is still there and no suspension was audited.
+  const after = await card(self)
+  expect(after.roles).toEqual(expect.arrayContaining(['admin', 'organizer']))
+  expect(after.organizer_status).toBe('ACTIVE')
+  expect(after.audit.some((x) => x.action === 'organizer-suspended')).toBe(false)
+})
+
+test('tournaments: the Challenger filter, kept in the URL; a full tab says it may be incomplete', async () => {
+  // An Organizer's Challenger and an admin's Open 100 in the same tab.
+  const org = await organizer('chal')
+  // The approved role needs a new login (roles_pending until then), and an
+  // Organizer signs in with TOTP: the operator enrolls it, as for an admin.
+  org.totpSecret = /secret: (\S+)/.exec(identityCLI('totp', 'enroll', org.handle, '--reason', 'admin smoke test'))![1]
+  await org.totpLogin()
+  await org.connect()
+  const startsAt = new Date(Date.now() + 4 * 3600_000).toISOString()
+  const chName = `Smoke Ch ${RUN}`
+  const ch = await org.command({ type: 'tournament.create-challenger', name: chName, pool: BLITZ, rounds: 3, starts_at: startsAt })
+  expect(ch.ok, JSON.stringify(ch)).toBe(true)
+  org.close()
+  const mainName = `Smoke Main ${RUN}`
+  const main = await ops.command({ type: 'tournament.create', name: mainName, pool: BLITZ, rounds: 3, starts_at: startsAt, category: 'OPEN_100', series_id: `smoke-main-${RUN}` })
+  expect(main.ok, JSON.stringify(main)).toBe(true)
+
+  await page.goto('/admin/tournaments?tab=open')
+  const filter = page.getByRole('group', { name: 'ტურნირის სახე' })
+  const rows = page.getByRole('row')
+  await expect(rows.filter({ hasText: chName })).toBeVisible()
+  await expect(rows.filter({ hasText: mainName })).toBeVisible()
+  await expect(filter.getByRole('button', { name: /^ყველა/ })).toHaveAttribute('aria-pressed', 'true')
+
+  await filter.getByRole('button', { name: /^Challenger/ }).click()
+  await expect(page).toHaveURL(/[?&]kind=challenger/)
+  await expect(filter.getByRole('button', { name: /^Challenger/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(rows.filter({ hasText: chName })).toBeVisible()
+  await expect(rows.filter({ hasText: mainName })).toHaveCount(0)
+  await expect(page.getByText(/ნაჩვენებია ამ ჩანართის \d+ უახლესი/)).toHaveCount(0)
+  await page.screenshot({ path: 'test-results/tournaments-challenger-filter.png', fullPage: true })
+
+  // The filter stays when the tab changes, and a link with ?kind= opens it.
+  await page.getByRole('tab', { name: 'მიმდინარე' }).click()
+  await expect(page).toHaveURL(/[?&]kind=challenger/)
+  await page.goto('/admin/tournaments?tab=open&kind=main')
+  await expect(filter.getByRole('button', { name: /^მთავარი ტურნირები/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(rows.filter({ hasText: mainName })).toBeVisible()
+  await expect(rows.filter({ hasText: chName })).toHaveCount(0)
+  await filter.getByRole('button', { name: /^ყველა/ }).click()
+  await expect(page).not.toHaveURL(/kind=/)
+  await expect(rows.filter({ hasText: chName })).toBeVisible()
+
+  // A tab that returns the server's 50 says older tournaments may be missing.
+  // The stack has fewer, so the socket reply is padded to 50 rows here.
+  let pad = true
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    const server = ws.connectToServer()
+    server.onMessage((m) => {
+      if (!pad || typeof m !== 'string') return ws.send(m)
+      const msg = JSON.parse(m)
+      const list = msg.payload?.tournaments
+      if (!Array.isArray(list) || list.length === 0 || list.length >= 50) return ws.send(m)
+      const extra = Array.from({ length: 50 - list.length }, (_, i) => ({ ...list[list.length - 1], tournament_id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, name: `Padding ${i}`, category: 'TOURNAMENT_CATEGORY_OPEN_100', organizer_id: '' }))
+      ws.send(JSON.stringify({ ...msg, payload: { ...msg.payload, tournaments: [...list, ...extra] } }))
+    })
+  })
+  await page.goto('/admin/tournaments?tab=open&kind=challenger')
+  await expect(page.getByText('ნაჩვენებია ამ ჩანართის 50 უახლესი ტურნირი')).toBeVisible()
+  await expect(rows.filter({ hasText: chName })).toBeVisible()
+  await expect(rows.filter({ hasText: 'Padding 0' })).toHaveCount(0)
+  await page.screenshot({ path: 'test-results/tournaments-challenger-incomplete.png', fullPage: true })
+  pad = false
+  await page.goto('/admin/tournaments?tab=open')
+  await expect(page.getByText(/ნაჩვენებია ამ ჩანართის \d+ უახლესი/)).toHaveCount(0)
+})
+
+test('tables: sort by column with the mouse and the keyboard, aria-sort, back to the default order', async () => {
+  // The open tab has at least the two tournaments of the Challenger test.
+  await page.goto('/admin/tournaments?tab=open')
+  const names = page.locator('tbody tr td:first-child a')
+  await expect(names.first()).toBeVisible()
+  const start = page.getByRole('columnheader', { name: 'დაწყება' })
+  const name = page.getByRole('columnheader', { name: 'სახელი' })
+  // The default order is Tournament's: newest start first.
+  await expect(start).toHaveAttribute('aria-sort', 'descending')
+  await expect(name).not.toHaveAttribute('aria-sort')
+  const loaded = await names.allTextContents()
+  // Sorted as the page sorts: the browser's own collation for 'ka' (Chrome's
+  // puts Latin before Georgian; Node's ICU does the opposite).
+  const kaSort = (xs: string[]) => page.evaluate((v) => [...v].sort((a, b) => a.localeCompare(b, 'ka', { sensitivity: 'base', numeric: true })), xs)
+  const byName = await kaSort(loaded)
+
+  await name.getByRole('button').click()
+  await expect(name).toHaveAttribute('aria-sort', 'ascending')
+  await expect(start).not.toHaveAttribute('aria-sort')
+  await expect(names).toHaveText(byName)
+  await expect(page.getByText('დალაგებულია სვეტით „სახელი“, ზრდადობით.')).toBeVisible()
+  await page.screenshot({ path: 'test-results/tables-sorted-by-name.png', fullPage: true })
+
+  // The keyboard: the header is a button.
+  await name.getByRole('button').focus()
+  await page.keyboard.press('Enter')
+  await expect(name).toHaveAttribute('aria-sort', 'descending')
+  // Descending reverses the comparison; equal names keep the loaded order.
+  await expect(names).toHaveText(await page.evaluate((v) => [...v].sort((a, b) => b.localeCompare(a, 'ka', { sensitivity: 'base', numeric: true })), loaded))
+  await page.keyboard.press('Space')
+  await expect(name).not.toHaveAttribute('aria-sort')
+  await expect(start).toHaveAttribute('aria-sort', 'descending')
+  await expect(names).toHaveText(loaded)
+
+  // A sort can be undone from the note too; the Challenger filter keeps it.
+  await page.getByRole('button', { name: 'მონაწილე' }).click()
+  await expect(page.getByRole('columnheader', { name: 'მონაწილე' })).toHaveAttribute('aria-sort', 'descending')
+  await page.getByRole('group', { name: 'ტურნირის სახე' }).getByRole('button', { name: /^Challenger/ }).click()
+  await expect(page.getByRole('columnheader', { name: 'მონაწილე' })).toHaveAttribute('aria-sort', 'descending')
+  await page.getByRole('button', { name: 'საწყისი რიგი' }).click()
+  await expect(start).toHaveAttribute('aria-sort', 'descending')
+  await expect(page.getByText(/დალაგებულია სვეტით/)).toHaveCount(0)
+
+  // The audit sorts its loaded page by action.
+  await page.goto('/admin/audit')
+  const action = page.getByRole('columnheader', { name: 'ქმედება' })
+  await expect(page.getByRole('columnheader', { name: 'დრო' })).toHaveAttribute('aria-sort', 'descending')
+  await action.getByRole('button').click()
+  await expect(action).toHaveAttribute('aria-sort', 'ascending')
+  const actions = await page.locator('tbody tr td:nth-child(4)').allTextContents()
+  expect(actions.length).toBeGreaterThan(1)
+  expect(actions).toEqual(await kaSort(actions))
+  await page.screenshot({ path: 'test-results/tables-audit-by-action.png', fullPage: true })
 })
 
 test('fair play: decide, revoke and restore a sanction, version conflict, revise', async () => {

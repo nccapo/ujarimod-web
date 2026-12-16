@@ -227,3 +227,21 @@
 .ua-root td { height: 40px; padding: 10px var(--space-3); vertical-align: top; border-bottom: 1px solid var(--color-border); line-height: 20px; overflow-wrap: break-word; }
 .ua-root tbody tr:last-child td { border-bottom: 0; }
 .ua-root tbody tr:hover td { background: var(--color-surface-2); }
+
+/* Segmented filter (the tournament list's kind) */
+.ua-seg { display: inline-flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); overflow: hidden; align-self: flex-start; }
+.ua-root .ua-seg__btn { display: inline-flex; align-items: center; gap: var(--space-2); height: 36px; padding: 0 var(--space-4); border: 0; border-right: 1px solid var(--color-border-strong);
+  background: var(--color-bg); color: var(--color-text-muted); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-medium); cursor: pointer; }
+.ua-root .ua-seg__btn:last-child { border-right: 0; }
+.ua-root .ua-seg__btn:hover { color: var(--color-text); background: var(--color-surface-2); }
+.ua-root .ua-seg__btn.is-active { color: var(--color-bg); background: var(--color-text); }
+.ua-root .ua-seg__btn.is-active .ua-count { color: var(--color-text); background: var(--color-bg); }
+
+/* Sortable column headers (Sort.tsx) */
+.ua-root th[aria-sort] { color: var(--color-text); }
+.ua-root .ua-sort { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px; margin: 0 -4px; border: 0; border-radius: var(--radius-sm);
+  background: none; color: inherit; font: inherit; font-size: inherit; font-weight: inherit; text-align: left; cursor: pointer; }
+.ua-root .ua-sort:hover { background: var(--color-surface-2); color: var(--color-text); }
+.ua-sort__mark { font-size: 11px; opacity: .45; }
+.ua-sort.is-active .ua-sort__mark { opacity: 1; }
+.ua-sort-note:empty { display: none; }

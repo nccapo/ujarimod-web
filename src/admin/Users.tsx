@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { TotpQR } from '../components/TotpQR'
 import {
@@ -10,8 +10,11 @@ import {
   cardActions,
   MaxReason,
   organizerLabels,
+  organizerSuspendError,
+  OrganizerRole,
   reasonOK,
   roleLabels,
+  SearchLimit,
   searchKind,
   statusLabels,
   type AccountCard,
@@ -33,8 +36,10 @@ import { DELETED_LABEL } from '../lib/deleted'
 import { caseKindLabels, scopeLabels } from '../lib/fairplay'
 import { groupKey } from '../lib/login'
 import { useGateway, useSession } from '../lib/session'
+import { type Columns } from '../lib/sort'
 import { Actor, AccountName } from './people'
 import { rememberRefs, useAccountRefs } from './refs'
+import { SortNote, SortTh, useSort } from './Sort'
 import { Confirm, Empty, Notice, PageHead, SkeletonRows, TextArea, useOnline, when } from './ui'
 
 // Users (bible: admin-design-brief.md §5 "Users", "Account suspension",
@@ -69,6 +74,19 @@ function Totp({ a }: { a: Pick<AccountRow, 'totp_enrolled' | 'roles'> }) {
 
 const handleOf = (a: Pick<AccountRow, 'handle' | 'closed'>) =>
   a.closed ? <span className="deleted-player">{DELETED_LABEL}</span> : a.handle || <span className="ua-muted">—</span>
+
+type UCol = 'handle' | 'email' | 'status' | 'last' | 'created'
+// Identity's order is the default: the newest accounts for an empty search
+// (the created column), else the shortest matching handle first (no column).
+const searchColumns: Columns<AccountRow, UCol> = {
+  handle: { label: 'მეტსახელი', kind: 'text', get: (a) => (a.closed ? DELETED_LABEL : a.handle) },
+  email: { label: 'ელფოსტა', kind: 'text', get: (a) => a.email },
+  status: { label: 'სტატუსი', kind: 'text', get: (a) => statusLabels[a.status]?.label ?? a.status },
+  last: { label: 'ბოლო შესვლა', kind: 'time', get: (a) => a.last_sign_in_at },
+  created: { label: 'შეიქმნა', kind: 'time', get: (a) => a.created_at },
+}
+
+const newestFirst = { key: 'created', dir: 'desc' } as const
 
 const searchHints: Record<string, string> = {
   newest: 'ბოლოს შექმნილი ანგარიშები',
@@ -113,6 +131,7 @@ export function Users() {
     setParams(v ? { q: v } : {})
   }
   const kind = searchKind(typed)
+  const sorted = useSort(rows, searchColumns, searchKind(q) === 'newest' ? newestFirst : null)
 
   return (
     <>
@@ -136,12 +155,12 @@ export function Users() {
           <table className="ua-table" style={{ minWidth: 1040 }}>
             <thead>
               <tr>
-                <th scope="col">მეტსახელი</th><th scope="col">ელფოსტა</th><th scope="col">სტატუსი</th><th scope="col">როლები</th>
-                <th scope="col">TOTP</th><th scope="col">ბოლო შესვლა</th><th scope="col">შეიქმნა</th>
+                <SortTh s={sorted} k="handle" /><SortTh s={sorted} k="email" /><SortTh s={sorted} k="status" /><th scope="col">როლები</th>
+                <th scope="col">TOTP</th><SortTh s={sorted} k="last" /><SortTh s={sorted} k="created" />
               </tr>
             </thead>
             <tbody>
-              {rows === null ? <SkeletonRows cols={7} /> : rows.map((a) => (
+              {sorted.rows === null ? <SkeletonRows cols={7} /> : sorted.rows.map((a) => (
                 <tr key={a.account_id} onClick={() => nav(`/admin/users/${a.account_id}`)}>
                   <td>
                     <Link className="ua-rowlink" to={`/admin/users/${a.account_id}`} onClick={(e) => e.stopPropagation()}>{handleOf(a)}</Link>
@@ -158,12 +177,13 @@ export function Users() {
           </table>
         </div>
       )}
-      <p className="ua-hint">დრო Asia/Tbilisi-ით. ნაჩვენებია მაქსიმუმ 20 შედეგი.</p>
+      <SortNote s={sorted} partial={(rows?.length ?? 0) >= SearchLimit} />
+      <p className="ua-hint">დრო Asia/Tbilisi-ით. ნაჩვენებია მაქსიმუმ {SearchLimit} შედეგი.</p>
     </>
   )
 }
 
-type ActKind = 'suspend' | 'restore' | 'grant' | 'revoke' | 'enroll' | 'reset'
+type ActKind = 'suspend' | 'restore' | 'grant' | 'revoke' | 'enroll' | 'reset' | 'organizer'
 
 const acts: Record<ActKind, { title: string; label: string; tone: 'danger' | 'primary'; body: ReactNode }> = {
   suspend: {
@@ -196,6 +216,15 @@ const acts: Record<ActKind, { title: string; label: string; tone: 'danger' | 'pr
     title: 'TOTP-ის გაუქმება', label: 'TOTP-ის გაუქმება', tone: 'danger',
     body: <p className="ua-small">ძველი გასაღები აღარ იმუშავებს. თუ მომხმარებელს როლი აქვს, შემდეგ შესვლაზე ახალი TOTP-ის დაყენებას მოსთხოვს.</p>,
   },
+  // identity-profile.md §10, Q12: administration may suspend Organizer status; awarded points remain.
+  organizer: {
+    title: 'ორგანიზატორის სტატუსის შეჩერება', label: 'ორგანიზატორის სტატუსის შეჩერება', tone: 'danger',
+    body: <>
+      <p className="ua-small"><strong>ორგანიზატორის როლი ჩამოერთმევა:</strong> ვეღარ შექმნის და ვეღარ გააუქმებს Challenger-ს და ვეღარ დაბლოკავს მოთამაშეებს.</p>
+      <p className="ua-small">მინიჭებული ქულები რჩება. უკვე შექმნილი Challenger-ები არ უქმდება. ანგარიში და TOTP ხელუხლებელია.</p>
+      <p className="ua-muted ua-small">უკვე გაცემული წვდომის ტოკენი როლს მისი ვადის ამოწურვამდე (რამდენიმე წუთი) ინარჩუნებს. სტატუსის დასაბრუნებლად მომხმარებელი ხელახლა მოითხოვს მას — ლოდინის გარეშე — და განაცხადს ადმინი განიხილავს.</p>
+    </>,
+  },
 }
 
 export function UserCard() {
@@ -210,15 +239,19 @@ export function UserCard() {
   const [actError, setActError] = useState('')
   const [note, setNote] = useState<{ tone: 'success' | 'warning'; text: string } | null>(null)
   const [secret, setSecret] = useState<TOTPSecret | null>(null)
+  // Only the newest card read lands: a re-read after an action may race the first one.
+  const seq = useRef(0)
 
   const load = useCallback(async () => {
+    const n = ++seq.current
     setError('')
     try {
       const c = await accounts.card(await token(), accountId)
+      if (n !== seq.current) return
       rememberRefs([c])
       setCard(c)
     } catch (e) {
-      setError(adminError(e))
+      if (n === seq.current) setError(adminError(e))
     }
   }, [accountId, token])
   useEffect(() => {
@@ -289,12 +322,17 @@ export function UserCard() {
           text = x.changed ? `${subject}: TOTP გაუქმდა.` : `${subject}: TOTP არ ჰქონდა.`
           break
         }
+        case 'organizer': {
+          await accounts.suspendOrganizer(t, card.account_id, r)
+          text = `${subject}: ორგანიზატორის სტატუსი შეჩერდა; როლი ჩამოერთვა. მინიჭებული ქულები რჩება.`
+          break
+        }
       }
       setNote({ tone, text })
       setAct('')
       void load()
     } catch (e) {
-      setActError(adminError(e))
+      setActError(act === 'organizer' ? organizerSuspendError(e) : adminError(e))
       void load()
     } finally {
       setBusy(false)
@@ -356,6 +394,8 @@ export function UserCard() {
         </div>
       )}
 
+      {!card.closed && <OrganizerPanel card={card} locked={can.locked} button={btn('organizer', card.roles.includes(OrganizerRole), 'ua-btn--danger')} />}
+
       <Sanctions playerId={card.account_id} />
       <Blocks playerId={card.account_id} />
 
@@ -388,6 +428,31 @@ export function UserCard() {
         </Confirm>
       )}
     </>
+  )
+}
+
+/**
+ * OrganizerPanel is the card's Organizer block: the status, and the
+ * suspension while the account holds the role. There is no way back from
+ * the card: a suspended Organizer applies again (no waiting period) and an
+ * admin approves in Verifications (identity-profile.md §10).
+ */
+function OrganizerPanel({ card, locked, button }: { card: AccountCard; locked: '' | 'self' | 'closed'; button: ReactNode }) {
+  const organizer = card.roles.includes(OrganizerRole)
+  const status = organizerLabels[card.organizer_status] ?? card.organizer_status
+  let text: ReactNode
+  if (organizer) text = 'ორგანიზატორია: ქმნის Challenger ტურნირებს და მართავს მათ მონაწილეებს. შეჩერება როლს ჩამოართმევს; მინიჭებული ქულები რჩება.'
+  else if (card.organizer_status === 'SUSPENDED') text = <>სტატუსი შეჩერებულია. დასაბრუნებლად მომხმარებელი ხელახლა მოითხოვს მას ვერიფიკაციის გვერდზე (ლოდინის გარეშე), ხოლო ადმინი განაცხადს <Link to="/admin/verifications">ვერიფიკაციებში</Link> დაადასტურებს.</>
+  else if (card.organizer_status === 'PENDING') text = <>განაცხადი განხილვაშია — <Link to="/admin/verifications">ვერიფიკაციები</Link>.</>
+  else if (card.organizer_status === 'REJECTED') text = 'განაცხადი უარყოფილია; ხელახლა მოთხოვნა უარიდან ერთი თვის შემდეგ შეუძლია.'
+  else return null
+  return (
+    <section className="ua-panel" aria-labelledby="u-organizer">
+      <h2 id="u-organizer">ორგანიზატორის სტატუსი <span className={`ua-badge ua-badge--${organizer ? 'info' : card.organizer_status === 'SUSPENDED' ? 'warning' : 'neutral'}`}>{status}</span></h2>
+      <p className="ua-muted ua-small">{text}</p>
+      {organizer && <div className="ua-actions">{button}</div>}
+      {organizer && locked === 'self' && <p className="ua-hint">საკუთარ ანგარიშზე გამორთულია.</p>}
+    </section>
   )
 }
 

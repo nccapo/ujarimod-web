@@ -5,10 +5,13 @@ import { command, errorCode, type Msg } from '../lib/gateway'
 import { gameStatusLabels, incidentActionLabels, summary, type ControlledGame, type IncidentGame } from '../lib/incident'
 import { categories } from '../lib/labels'
 import { useGateway } from '../lib/session'
-import { adminTournamentPath, failure, tabs, type ControlType, type Detail, type Tournament } from '../lib/tournament'
+import { type Columns } from '../lib/sort'
+import { adminTournamentPath, failure, statusLabels, tabs, type ControlType, type Detail, type Tournament } from '../lib/tournament'
 import { staffReason } from '../lib/tournamentReason'
+import { filterByKind, kindOf, kinds, ListLimit, mayBeIncomplete, type Kind } from '../lib/tournamentFilter'
 import { useCounts } from './AdminLayout'
 import { tournamentActions } from './model'
+import { SortNote, SortTh, useSort } from './Sort'
 import { ControlDialog, StatusBadge } from './TournamentActions'
 import { Confirm, dated, Empty, Field, Notice, PageHead, SkeletonRows, Tabs, TextArea, useOnline } from './ui'
 
@@ -141,6 +144,18 @@ export function AdminIncidents() {
 }
 
 type ListTab = (typeof tabs)[number]['key']
+
+type TCol = 'name' | 'category' | 'status' | 'control' | 'start' | 'entries'
+// The list arrives newest start first (Tournament's order); the other columns sort the loaded rows.
+const listColumns: Columns<Tournament, TCol> = {
+  name: { label: 'სახელი', kind: 'text', get: (t) => t.name },
+  category: { label: 'კატეგორია', kind: 'text', get: (t) => (t.category && categories[t.category]) || '' },
+  status: { label: 'სტატუსი', kind: 'text', get: (t) => statusLabels[t.status] ?? t.status },
+  // Estimated game length (initial + 40 × increment), shortest first.
+  control: { label: 'კონტროლი', kind: 'number', first: 'asc', get: (t) => Number(t.time_control?.initial_ms ?? 0) + 40 * Number(t.time_control?.increment_ms ?? 0) },
+  start: { label: 'დაწყება', kind: 'time', get: (t) => t.starts_at },
+  entries: { label: 'მონაწილე', kind: 'number', get: (t) => t.accepted_entries ?? 0 },
+}
 const tabOf = (v: string | null): ListTab => tabs.find((t) => t.key === v)?.key ?? 'running'
 
 export function AdminTournaments() {
@@ -161,6 +176,9 @@ export function AdminTournaments() {
     return next
   })
   const setTab = (k: ListTab) => edit({ tab: k === 'running' ? null : k })
+  // The Challenger filter is in the URL too (?kind=challenger) and stays across tabs.
+  const kind = kindOf(params.get('kind'))
+  const setKind = (k: Kind) => edit({ kind: k === 'all' ? null : k })
   const [list, setList] = useState<Tournament[] | null>(null)
   const [error, setError] = useState('')
   const [act, setAct] = useState<{ t: Tournament; type: ControlType } | null>(null)
@@ -171,7 +189,7 @@ export function AdminTournaments() {
   const read = useCallback(async () => {
     const n = ++seq.current
     const statuses = tabs.find((t) => t.key === tab)!.statuses
-    const r = await gw.request({ type: 'tournament.list', statuses, limit: 50 }).catch(() => null)
+    const r = await gw.request({ type: 'tournament.list', statuses, limit: ListLimit }).catch(() => null)
     if (!r || n !== seq.current) return null
     const c = errorCode(r)
     if (c) {
@@ -198,6 +216,7 @@ export function AdminTournaments() {
     return r && !errorCode(r) ? ((r.payload as Detail).tournament ?? null) : null
   }
 
+  const shown = useSort(list && filterByKind(list, kind), listColumns, { key: 'start', dir: 'desc' })
   return (
     <>
       <PageHead crumbs={['ტურნირები']} title="ტურნირები" lead="მთავარი ტურნირების შექმნა და მართვა. Challenger-ს ვერიფიცირებული ორგანიზატორი ქმნის."
@@ -205,17 +224,30 @@ export function AdminTournaments() {
       {creating && <CreateTournament onClose={() => edit({ create: null })} onCreated={(t) => { edit({ create: null, tab: 'open' }); setNote(`${t.name}: ტურნირი შეიქმნა.`); refresh() }} />}
       {note && <Notice tone="success" title={note} action={<button type="button" className="ua-btn ua-btn--text ua-btn--sm" onClick={() => setNote('')}>დახურვა</button>} />}
       <Tabs label="ტურნირის სტატუსი" value={tab} onChange={setTab} tabs={tabs.map((t) => ({ key: t.key, label: t.label }))} />
-      {error ? <Notice tone="danger" title={error} /> : list?.length === 0 ? <Empty title="ამ ჩანართში ტურნირი არ არის" /> : (
+      <div className="ua-seg" role="group" aria-label="ტურნირის სახე">
+        {kinds.map((k) => (
+          <button key={k.key} type="button" className={`ua-seg__btn${kind === k.key ? ' is-active' : ''}`} aria-pressed={kind === k.key} onClick={() => setKind(k.key)}>
+            {k.label}{list && <span className="ua-count">{filterByKind(list, k.key).length}</span>}
+          </button>
+        ))}
+      </div>
+      {list && mayBeIncomplete(list.length) && (
+        <Notice tone="warning" title={`ნაჩვენებია ამ ჩანართის ${ListLimit} უახლესი ტურნირი`}>
+          სერვერი ერთ ჩანართში {ListLimit}-ზე მეტს არ აბრუნებს (დაწყების დროით, უახლესი პირველი). უფრო ძველი ტურნირები{kind === 'all' ? '' : ' — მათ შორის ამ ფილტრისაც —'} აქ შეიძლება არ ჩანდეს{kind === 'all' ? '' : ', და რიცხვები მხოლოდ ჩატვირთულს ითვლის'}.
+        </Notice>
+      )}
+      {error ? <Notice tone="danger" title={error} /> : list?.length === 0 ? <Empty title="ამ ჩანართში ტურნირი არ არის" />
+        : shown.rows?.length === 0 ? <Empty title={kind === 'challenger' ? 'ამ ჩანართში Challenger არ არის' : 'ამ ჩანართში მთავარი ტურნირი არ არის'}>{mayBeIncomplete(list!.length) ? 'ჩატვირთულ ტურნირებში — უფრო ძველები აქ არ ჩანს.' : undefined}</Empty> : (
         <div className="ua-scroll">
           <table className="ua-table" style={{ minWidth: 960 }}>
             <thead>
               <tr>
-                <th scope="col">სახელი</th><th scope="col">კატეგორია</th><th scope="col">სტატუსი</th><th scope="col">კონტროლი</th>
-                <th scope="col">ტური</th><th scope="col">დაწყება</th><th scope="col">მონაწილე</th><th scope="col"><span className="ua-visually-hidden">ქმედებები</span></th>
+                <SortTh s={shown} k="name" /><SortTh s={shown} k="category" /><SortTh s={shown} k="status" /><SortTh s={shown} k="control" />
+                <th scope="col">ტური</th><SortTh s={shown} k="start" /><SortTh s={shown} k="entries" /><th scope="col"><span className="ua-visually-hidden">ქმედებები</span></th>
               </tr>
             </thead>
             <tbody>
-              {list === null ? <SkeletonRows cols={8} /> : list.map((t) => {
+              {shown.rows === null ? <SkeletonRows cols={8} /> : shown.rows.map((t) => {
                 const can = tournamentActions(t.status)
                 return (
                   <tr key={t.tournament_id}>
@@ -243,6 +275,7 @@ export function AdminTournaments() {
           </table>
         </div>
       )}
+      <SortNote s={shown} partial={!!list && mayBeIncomplete(list.length)} />
       {act && (
         <ControlDialog t={act.t} type={act.type} reload={() => reloadOne(act.t.tournament_id)}
           onDone={(msg) => { setAct(null); setNote(msg); void read(); refresh() }} onClose={() => setAct(null)} />

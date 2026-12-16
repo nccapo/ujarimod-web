@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { poolLabel } from '../lib/chess'
 import { DELETED_LABEL } from '../lib/deleted'
 import { categories } from '../lib/labels'
 import { isDeletedId, useHandles } from '../lib/players'
+import { type Columns } from '../lib/sort'
 import { useGateway } from '../lib/session'
 import {
   byPairingNumber,
@@ -27,6 +28,7 @@ import { staffReason } from '../lib/tournamentReason'
 import { useTournament } from '../lib/useTournament'
 import { useCounts } from './AdminLayout'
 import { tournamentActions } from './model'
+import { SortTh, SortNote, useSort } from './Sort'
 import { ControlDialog, FixDialog, RemoveLiveDialog, StatusBadge } from './TournamentActions'
 import { dated, Empty, Notice, PageHead, Tabs, useOnline } from './ui'
 
@@ -47,6 +49,16 @@ const entryTone: Record<string, string> = {
   ENTRY_STATUS_WITHDRAWN: 'ua-badge--neutral',
   ENTRY_STATUS_DISQUALIFIED: 'ua-badge--danger',
 }
+
+type ECol = 'no' | 'player' | 'status' | 'rating'
+// Participants arrive by pairing number. The standings keep the rules' order
+// (place, then tie-breaks) and the pairings their board order: neither sorts.
+const entryColumns = (name: (pid: string) => string): Columns<Entry, ECol> => ({
+  no: { label: '№', kind: 'number', first: 'asc', get: (e) => e.pairing_number || null },
+  player: { label: 'მოთამაშე', kind: 'text', get: (e) => name(e.player_id) },
+  status: { label: 'სტატუსი', kind: 'text', get: (e) => entryStatusLabels[e.status] ?? e.status },
+  rating: { label: 'რეიტინგი დაწყებისას', kind: 'number', get: (e) => e.seed_rating || null },
+})
 
 export function AdminTournament() {
   const { id = '' } = useParams()
@@ -71,13 +83,16 @@ export function AdminTournament() {
     return <Link to={`/admin/users/${pid}`} className={h ? undefined : 'ua-mono ua-small'} title={h ? undefined : pid}>{h ?? `${pid.slice(0, 8)}…`}</Link>
   }
 
+  const byNumber = useMemo(() => (detail ? byPairingNumber(detail.entries) : null), [detail])
+  const es = useSort(byNumber, entryColumns((pid) => (isDeletedId(pid) ? DELETED_LABEL : handles.get(pid) ?? pid)), { key: 'no', dir: 'asc' })
+
   const crumbs = [<Link key="t" to="/admin/tournaments">ტურნირები</Link>, t?.name ?? 'ტურნირი']
   if (error && !t) return <><PageHead crumbs={crumbs} title="ტურნირი" /><Notice tone="danger" title={error} /></>
   if (!t || !detail) return <><PageHead crumbs={crumbs} title="ტურნირი" /><p className="ua-muted">იტვირთება…</p></>
 
   const can = tournamentActions(t.status)
   const reason = staffReason(t)
-  const entries = byPairingNumber(detail.entries)
+  const entries = es.rows ?? []
   const rounds = shownRounds(detail.rounds)
   const shown = pairings?.round?.number ?? t.current_round ?? 0
   const finished = (msg: string) => {
@@ -210,7 +225,7 @@ export function AdminTournament() {
           <div className="ua-scroll">
             <table className="ua-table" style={{ minWidth: 720 }}>
               <thead>
-                <tr><th scope="col">№</th><th scope="col">მოთამაშე</th><th scope="col">სტატუსი</th><th scope="col">რეიტინგი დაწყებისას</th><th scope="col"><span className="ua-visually-hidden">ქმედებები</span></th></tr>
+                <tr><SortTh s={es} k="no" /><SortTh s={es} k="player" /><SortTh s={es} k="status" /><SortTh s={es} k="rating" /><th scope="col"><span className="ua-visually-hidden">ქმედებები</span></th></tr>
               </thead>
               <tbody>
                 {entries.map((e) => (
@@ -231,6 +246,7 @@ export function AdminTournament() {
             </table>
           </div>
         )}
+        <SortNote s={es} />
       </section>
 
       {pending?.kind === 'control' && <ControlDialog t={t} type={pending.type} reload={reload} onDone={finished} onClose={() => setPending(null)} />}
