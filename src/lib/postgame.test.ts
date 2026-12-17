@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { againOf, backTarget, deltaText, ratingLine, retryDelay, settled, type Row } from './postgame'
+import { againOf, backTarget, deltaText, ratingLine, resultDetails, retryDelay, settled, type Row } from './postgame'
 
 const blitz = { initial_ms: '180000', increment_ms: '2000' }
 const rated = (display_rating?: number, display_delta?: number): Row => ({ rated: true, time_control: blitz, rating: display_rating ? { display_rating, display_delta } : undefined })
+
+it('uses the game record for the result before the projected row arrives', () => {
+  const record = { game_id: 'g', white_player_id: 'w', black_player_id: 'b', result: 'GAME_RESULT_BLACK_WIN', termination: 'TERMINATION_RESIGNATION' }
+  expect(resultDetails(record, 'COLOR_WHITE', null)).toEqual({ outcome: 'LOSS', score: '0-1', termination: 'TERMINATION_RESIGNATION' })
+  expect(resultDetails(record, '', null, 'b')).toMatchObject({ outcome: 'WIN', score: '0-1' })
+  expect(resultDetails({ ...record, result: 'GAME_RESULT_DRAW' }, 'COLOR_WHITE', null)).toMatchObject({ outcome: 'DRAW', score: '1/2-1/2' })
+  expect(resultDetails(null, 'COLOR_BLACK', { outcome: 'LOSS', termination: 'TERMINATION_CHECKMATE' })).toEqual({ outcome: 'LOSS', score: '1-0', termination: 'TERMINATION_CHECKMATE' })
+  expect(resultDetails(null, '', null)).toEqual({ outcome: '', score: '', termination: '' })
+})
 
 describe('deltaText', () => {
   it('signs the change with a real minus and ±0', () => {

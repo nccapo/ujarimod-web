@@ -27,9 +27,10 @@ import { PlayerCard } from '../shell/PlayerCard'
 import { ReportDialog } from './FairPlay'
 import type { QuickStart } from './Lobby'
 import { expectRating, ratingSettled } from '../lib/useMyCard'
-import { againOf, RESULT_WAIT_MS, retryDelay, ratingLine, settled, type BackState, type GameState, type RatingLine, type StoredPool } from '../lib/postgame'
+import { againOf, RESULT_WAIT_MS, retryDelay, ratingLine, resultDetails, settled, type BackState, type GameState, type RatingLine, type StoredPool } from '../lib/postgame'
 import { poolKey } from '../lib/pools'
 import { poolOfGame, ratingOf } from '../lib/profile'
+import type { GameRecord } from '../lib/pgn'
 
 type Seat = { color: Color | ''; opponent: string; tournament?: string; pool?: StoredPool }
 type Summary = Pick<GameRow, 'outcome' | 'termination' | 'opponent' | 'finished_at' | 'rated' | 'rating' | 'time_control' | 'tournament_id'>
@@ -72,6 +73,8 @@ export function Game() {
   // the snapshot (its offering side) or what this tab remembered.
   const [myOffer, setMyOffer] = useState(() => rememberedOffer(id))
   const [summary, setSummary] = useState<Summary | null>(null)
+  const [record, setRecord] = useState<GameRecord | null>(null)
+  const [recordPending, setRecordPending] = useState(true)
   const [reporting, setReporting] = useState(false)
   const [resigning, setResigning] = useState(false)
   const [flipped, setFlipped] = useState(false)
@@ -171,6 +174,30 @@ export function Game() {
   // the player's card.
   const over = snap?.status === 'GAME_STATUS_FINISHED'
   const meId = me?.account_id
+  useEffect(() => {
+    if (!over) return
+    setRecord(null)
+    setRecordPending(true)
+    let live = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const until = Date.now() + RESULT_WAIT_MS
+    let attempts = 0
+    const read = async () => {
+      const reply = await gw.request({ type: 'game.record', game_id: id }).catch(() => null)
+      if (!live) return
+      const found = reply && !errorCode(reply) ? (reply.payload as { record?: GameRecord } | undefined)?.record : undefined
+      if (found?.result && found.result !== 'GAME_RESULT_UNSPECIFIED') {
+        setRecord(found)
+        setRecordPending(false)
+        return
+      }
+      const delay = retryDelay(attempts++)
+      if (Date.now() + delay <= until) timer = setTimeout(() => void read(), delay)
+      else setRecordPending(false)
+    }
+    void read()
+    return () => { live = false; clearTimeout(timer) }
+  }, [over, gw, id])
   // A game this page saw end (not one opened finished) may change my rating:
   // the sidebar's card follows up even if I leave the board at once. Only a
   // Friendly game known to be unrated is skipped.
@@ -331,7 +358,8 @@ export function Game() {
         events: { after: (from: Key, to: Key, meta) => moveRef.current(from, to, meta.premove) },
       },
       premovable: { enabled: canPlay, showDests: true },
-      draggable: { enabled: true, showGhost: true },
+      draggable: { enabled: true, showGhost: true, autoDistance: false, distance: 5 },
+      selectable: { enabled: true },
       drawable: { enabled: true, visible: true },
     }),
     [shown, orientation, last, canPlay, mine, dests],
@@ -394,8 +422,10 @@ export function Game() {
     thinking: running && !finished && snap.side_to_move === c && c !== myColor,
     clock: { ms: clock(c), side: c === 'COLOR_WHITE' ? ('white' as const) : ('black' as const), running: running && snap.side_to_move === c },
   })
-  const result = summary ? (outcomes[summary.outcome] ?? 'პარტია დასრულდა') : 'პარტია დასრულდა'
-  const tone = snap.status === 'GAME_STATUS_ABORTED' ? 'neutral' : summary?.outcome === 'WIN' ? 'win' : summary?.outcome === 'LOSS' ? 'loss' : 'neutral'
+  const details = resultDetails(record, myColor, summary, meId)
+  const result = snap.status === 'GAME_STATUS_ABORTED' ? 'პარტია გაუქმდა' : outcomes[details.outcome] ?? (recordPending || waiting ? 'შედეგს ვამოწმებთ…' : 'შედეგი ვერ ჩაიტვირთა')
+  const tone = snap.status === 'GAME_STATUS_ABORTED' ? 'neutral' : details.outcome === 'WIN' ? 'win' : details.outcome === 'LOSS' ? 'loss' : 'neutral'
+  const reason = terminations[details.termination] ?? ''
   const rating = ratingLine(summary, { aborted: snap.status === 'GAME_STATUS_ABORTED', waiting, provisional, ratedHint: seat.pool ? !!seat.pool.rated : undefined })
   // "Play again" queues once more for the same pool, rated or casual as
   // this game (the lobby starts the search from its router state); no
@@ -447,9 +477,9 @@ export function Game() {
               <div className={`st-result is-${tone}`}>
                 {tone === 'win' && <Sparks />}
                 <button type="button" className="st-result-close" aria-label="დახურვა" onClick={() => setClosedResult(true)}>×</button>
-                <div className="st-result-badge">{tone === 'win' ? <IconMedal size={32} /> : tone === 'loss' ? <IconFlag size={32} /> : <IconHalf size={32} />}</div>
-                <h2>{snap.status === 'GAME_STATUS_ABORTED' ? 'პარტია გაუქმდა' : result}</h2>
-                <p className="st-result-why">{summary ? (terminations[summary.termination] ?? '') : '\u00a0'}</p>
+                <div className="st-result-badge">{tone === 'win' ? <IconMedal size={32} /> : tone === 'loss' ? <IconFlag size={32} /> : details.outcome === 'DRAW' ? <IconHalf size={32} /> : <IconHistory size={32} />}</div>
+                <h2>{result}</h2>
+                <p className="st-result-why">{[details.score, reason].filter(Boolean).join(' · ') || '\u00a0'}</p>
                 {rating.kind !== 'none' && <p className="st-result-rating"><RatingNote line={rating} /></p>}
                 <div className="st-result-body">
                   {again}
@@ -485,10 +515,10 @@ export function Game() {
               {finished ? (
                 <>
                   <div className={`gm-status is-${tone}`}>
-                    <span className="sh-tile">{tone === 'win' ? <IconMedal size={20} /> : tone === 'loss' ? <IconFlag size={20} /> : <IconHalf size={20} />}</span>
+                    <span className="sh-tile">{tone === 'win' ? <IconMedal size={20} /> : tone === 'loss' ? <IconFlag size={20} /> : details.outcome === 'DRAW' ? <IconHalf size={20} /> : <IconHistory size={20} />}</span>
                     <span className="gm-status-text">
-                      <b>{snap.status === 'GAME_STATUS_ABORTED' ? 'პარტია გაუქმდა' : result}</b>
-                      {summary && <small>{terminations[summary.termination] ?? ''}</small>}
+                      <b>{result}</b>
+                      {(details.score || reason) && <small>{[details.score, reason].filter(Boolean).join(' · ')}</small>}
                       {rating.kind !== 'none' && <RatingNote line={rating} />}
                     </span>
                   </div>

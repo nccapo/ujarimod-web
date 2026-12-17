@@ -48,7 +48,14 @@ export function GameRecord() {
     return () => window.removeEventListener('keydown', key)
   }, [go, ply, last])
 
-  if (error) return <p className="error">{error}</p>
+  if (error) return (
+    <section className="card record-unavailable" role="alert">
+      <h1>პარტია მიუწვდომელია</h1>
+      <p>{error}</p>
+      <Link className="button secondary" to="/players">მოთამაშის ძებნა</Link>
+      <Link to="/ranking">Ranking-ის ცხრილი</Link>
+    </section>
+  )
   if (!rec) return <p className="muted">იტვირთება…</p>
 
   const nameOf = (pid: string, given: string | undefined, fallback: string) =>

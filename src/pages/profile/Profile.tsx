@@ -230,7 +230,7 @@ function Header({ ctx }: { ctx: ProfileCtx }) {
     <section className="pf-head">
       <div className="pf-head-grid">
         <div className="pf-avatar-wrap">
-          <Avatar handle={card.player.handle} size={160} className="pf-avatar" />
+          <Avatar handle={card.player.handle} size={112} className="pf-avatar" />
         </div>
         <div className="pf-info">
           <div className="pf-name-row">

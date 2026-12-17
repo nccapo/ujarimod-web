@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GameRow } from './reads'
-import { board, details, emptyTally, form, fromRecord, halfPoints, headToHead, lastChange, matches, moveCount, opponents, percent, placeText, poolFromSlug, poolOfGame, rangeSince, rankOf, ratingBefore, recordOf, signed, since, streak, tally, tourLine, trend } from './profile'
+import { board, details, emptyTally, form, fromRecord, halfPoints, headToHead, lastChange, matches, moveCount, opponents, percent, placeText, poolFromSlug, poolOfGame, rangeSince, rankOf, ratingBefore, recordOf, signed, since, shortDate, streak, tally, tourLine, trend } from './profile'
 
 const g = (o: Partial<GameRow>): GameRow => ({ game_id: 'g', color: 'COLOR_WHITE', outcome: 'WIN', termination: 'TERMINATION_CHECKMATE', ...o })
 const blitz = { initial_ms: '180000', increment_ms: '2000' }
@@ -195,4 +195,9 @@ describe('profile data from the 2026-12-13 backend', () => {
     expect(matches(x, { origin_type: 'TOURNAMENT' })).toBe(false)
     expect(matches(x, { opponent_id: 'z' })).toBe(false)
   })
+})
+
+it('formats profile dates in Tbilisi time across day boundaries', () => {
+  expect(shortDate('2026-12-13T21:30:00Z')).toBe('14.12.2026')
+  expect(shortDate('invalid')).toBe('')
 })

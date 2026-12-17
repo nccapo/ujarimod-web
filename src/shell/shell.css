@@ -787,3 +787,6 @@ img.sh-avatar.is-img { display: block; object-fit: cover; background: #0B2F44; }
 .shell .search-page .muted { color: var(--sh-text-2); font-size: 14px; line-height: 1.5; }
 .shell .search-page form input { flex: 1 1 240px; max-width: 420px; }
 @media (max-width: 600px) { .shell .search-page { padding: 18px; } }
+.record-unavailable { max-width: 560px; margin: 40px auto; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.shell .sh-page .record-unavailable h1 { margin: 0; font-size: 24px; }
+.record-unavailable p { margin: 0; color: var(--sh-text-2); line-height: 1.5; }
