@@ -201,9 +201,12 @@ export function Footer() {
       <Link to="/privacy">კონფიდენციალურობა</Link>
       <Link to="/terms">მომსახურების პირობები</Link>
       <span className="muted small">{DRAFT}</span>
-      <span className="muted small">{pieceCredit}</span>
-      <span className="muted small">{boardCredit}</span>
-      <span className="muted small">{backdropCredit}</span>
+      <details className="footer-credits">
+        <summary>ავტორები და ლიცენზიები</summary>
+        <div className="muted small">{pieceCredit}</div>
+        <div className="muted small">{boardCredit}</div>
+        <div className="muted small">{backdropCredit}</div>
+      </details>
     </footer>
   )
 }
