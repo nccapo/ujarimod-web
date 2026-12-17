@@ -23,6 +23,7 @@ import { endMood, moodOf, pick, type Mood } from '../lib/botQuotes'
 import { clearGame, saveGame, storedGame, type SavedGame } from '../lib/botSave'
 import { castleTarget, checkOf, destsOf, isPromotion, turnOf, type PromotionRole } from '../lib/cg'
 import { EngineController, type EngineState, type WorkerLike } from '../lib/engine/controller'
+import { playedSound, playSound } from '../lib/sound'
 import { BoardView, Ground } from '../lib/Ground'
 import { terminations } from '../lib/labels'
 import { glyphs, material } from '../lib/material'
@@ -182,6 +183,7 @@ export function BotGame() {
       if (!next) return
       const o = outcome(next)
       setGame({ ...g, moves: next, over: o, finished: o ? new Date() : undefined })
+      playSound(playedSound(next[next.length - 1].san, o))
       speak(o ? endMood(o, g.me) : moodOf(next, playerMs.current))
       turnFrom.current = Date.now()
     }, wait)
@@ -206,6 +208,7 @@ export function BotGame() {
   }
   const start = (s: Setup = setup) => {
     begin({ me: pickSide(s.side), level: s.level, moves: [], over: null, started: new Date() })
+    playSound('gameStart')
     speak('start')
   }
   // Carry on exactly where it was left: if it was ჯავახა's turn, he moves next.
@@ -222,6 +225,7 @@ export function BotGame() {
     if (!next) return void apiRef.current?.set(config)
     const o = outcome(next)
     setGame({ ...game, moves: next, over: o, finished: o ? new Date() : undefined })
+    playSound(playedSound(next[next.length - 1].san, o))
     setResigning(false)
     playerMs.current = Date.now() - turnFrom.current
     if (o) speak(endMood(o, game.me))
@@ -423,7 +427,7 @@ export function BotGame() {
                     <IconPrev size={20} /> სვლის დაბრუნება
                   </button>
                   {resigning ? (
-                    <button type="button" className="sh-btn sh-btn-danger sh-btn-lg" onClick={() => (setResigning(false), setGame({ ...game, over: resigned(game.me), finished: new Date() }), speak('resigned'))}>
+                    <button type="button" className="sh-btn sh-btn-danger sh-btn-lg" onClick={() => (setResigning(false), setGame({ ...game, over: resigned(game.me), finished: new Date() }), playSound('gameEnd'), speak('resigned'))}>
                       <IconFlag size={20} /> დაადასტურე
                     </button>
                   ) : (

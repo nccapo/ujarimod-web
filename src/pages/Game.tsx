@@ -19,6 +19,7 @@ import { hasGap } from '../lib/moveLog'
 import { useLiveMoves } from '../lib/useLiveMoves'
 import { offerNotes, offerOwner, rememberedOffer, rememberOffer, useOfferNote } from '../lib/drawOffer'
 import { useTurnTitle } from '../lib/turnTitle'
+import { LOW_TIME_MS, playSound, sanSound, snapshotSound } from '../lib/sound'
 import { terminations } from '../lib/labels'
 import { seat as tournamentSeat, type Assignment } from '../lib/tournament'
 import { paused, PausedText } from '../lib/incident'
@@ -87,10 +88,14 @@ export function Game() {
   const [provisional, setProvisional] = useState(false)
   const snapRef = useRef<Snapshot | null>(null)
   const apiRef = useRef<Api | null>(null)
+  // The position my own last move led to: its sound played when I made it.
+  const playedRef = useRef<string | null>(null)
 
   const take = useCallback((s: Snapshot | undefined) => {
     const next = newer(snapRef.current, s)
-    if (next !== snapRef.current) {
+    if (next && next !== snapRef.current) {
+      const cue = snapshotSound(snapRef.current, next, playedRef.current)
+      if (cue) playSound(cue)
       // A new position ends a promotion choice; a draw offer does not.
       if (next?.fen !== snapRef.current?.fen) setPromoting(null)
       setMoved(lastMove(snapRef.current?.fen, next?.fen))
@@ -294,6 +299,8 @@ export function Game() {
       return false
     }
     setPreview(chess.fen())
+    playedRef.current = chess.fen()
+    playSound(sanSound(move.san))
     void send('move', { uci: move.from + move.to + (move.promotion ?? '') }).finally(() => setPreview(null))
     return true
   }
@@ -376,6 +383,20 @@ export function Game() {
       setPromoting(null)
     }
   }, [canPlay])
+
+  // The low-time warning plays once per game, when my clock passes 10 s
+  // during my move (not when a page opens on a clock already that low).
+  const lowTimeRef = useRef('')
+  useEffect(() => {
+    if (!snap || !myColor || lowTimeRef.current === id) return
+    if (snap.status !== 'GAME_STATUS_ACTIVE' || paused(snap) || snap.side_to_move !== myColor) return
+    const base = Number(myColor === 'COLOR_WHITE' ? snap.clocks?.white_remaining_ms : snap.clocks?.black_remaining_ms) || 0
+    const left = base - (now - received)
+    if (base > LOW_TIME_MS && left > 0 && left <= LOW_TIME_MS) {
+      lowTimeRef.current = id
+      playSound('lowTime')
+    }
+  }, [now, snap, received, myColor, id])
 
   if (!snap) return <p className="muted sh-loading">{error || 'პარტია იტვირთება…'}</p>
 
