@@ -76,7 +76,7 @@ export function Ranking() {
     <div className="ranking">
       <h1>Chessing Ranking</h1>
       <p className="muted small">
-        ქულები ტურნირების საბოლოო ცხრილებიდან. თანაბარი ქულისას რიგს წყვეტს Grand Slam-ის, Masters-ისა და Open 100-ის ქულები, შემდეგ Friendly პარტიების რაოდენობა.{' '}
+        ქულები ტურნირების საბოლოო ცხრილებიდან. თანაბარი ქულისას რიგს წყვეტს Grand Slam-ის, Masters-ისა და Open 100-ის ქულები, შემდეგ Friendly პარტიების რაოდენობა. 0 ქულის მქონე ყველა მოთამაშეს საერთო ადგილი აქვს; პარტიების რაოდენობა მხოლოდ მათ ჩამონათვალში რიგს განსაზღვრავს.{' '}
         <Link to="/rules#ranking">წესები</Link>
       </p>
       <FreshnessNote freshness={freshness} sources={['ranking_through']} />
