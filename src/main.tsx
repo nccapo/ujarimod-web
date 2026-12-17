@@ -6,6 +6,7 @@ import { SessionProvider } from './lib/session'
 import { applyBackdrop, storedBackdrop } from './lib/backdrops'
 import { applyBoard, storedBoardStyle } from './lib/boards'
 import { applyChoice, storedChoice } from './lib/theme'
+import { unlockAudio } from './lib/sound'
 import './tokens.css'
 import './styles.css'
 import './lib/boards.css'
@@ -15,6 +16,8 @@ import './lib/boards.css'
 applyChoice(document.documentElement, storedChoice())
 applyBoard(document.documentElement, storedBoardStyle())
 applyBackdrop(document.documentElement, storedBackdrop())
+// Browsers allow sound only after the first click or key press.
+unlockAudio()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

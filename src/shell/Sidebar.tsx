@@ -7,6 +7,7 @@ import { themeChoices, useTheme } from '../lib/theme'
 import { backdropCredit, backdrops, useBackdrop } from '../lib/backdrops'
 import { boardCredit, boardStyles, useBoardStyle } from '../lib/boards'
 import { pieceSets, pieceUrl, usePieceSet } from '../lib/pieces'
+import { useSoundOn } from '../lib/sound'
 import { useInboxBadge } from '../pages/Inbox'
 import { Avatar } from './Avatar'
 import { Logo } from './Logo'
@@ -356,7 +357,7 @@ function SignedOut() {
   )
 }
 
-/** Settings is the gear's popover: theme, piece set, board, background and sign-out. */
+/** Settings is the gear's popover: theme, piece set, board, background, sound and sign-out. */
 function Settings() {
   const { me, logout } = useSession()
   const { choice, pick } = useTheme()
@@ -366,6 +367,7 @@ function Settings() {
   const style = boardStyles.find((b) => b.key === board.style) ?? boardStyles[0]
   const bg = useBackdrop()
   const back = backdrops.find((b) => b.key === bg.backdrop) ?? backdrops[0]
+  const sound = useSoundOn()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -439,6 +441,15 @@ function Settings() {
             ))}
           </div>
           {back.photo && <p className="sh-pop-note">{backdropCredit}</p>}
+          <div className="sh-pop-label sh-pop-label-gap">ხმა</div>
+          <div className="sh-seg" role="group" aria-label="ხმა">
+            <button type="button" aria-pressed={sound.on} onClick={() => sound.pick(true)}>
+              ჩართული
+            </button>
+            <button type="button" aria-pressed={!sound.on} onClick={() => sound.pick(false)}>
+              გამორთული
+            </button>
+          </div>
           {me && (
             <Link to="/account" className="sh-pop-link" onClick={() => setOpen(false)}>
               <IconGear size={18} /> ანგარიში
