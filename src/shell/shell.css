@@ -763,6 +763,9 @@ img.sh-avatar.is-img { display: block; object-fit: cover; background: #0B2F44; }
 .shell footer { position: relative; z-index: 1; margin-top: 0; padding: 22px 28px 26px; border-top: 1px solid var(--sh-line); color: var(--sh-text-3); }
 .shell footer a { color: var(--sh-text-3); text-decoration: none; font: 13px var(--sh-ka); }
 .shell footer a:hover { color: var(--sh-gold); }
+.shell .footer-credits { display: inline-block; text-align: left; font-size: 13px; }
+.shell .footer-credits summary { cursor: pointer; color: var(--sh-text-2); }
+.shell .footer-credits > div { max-width: 720px; margin-top: 8px; line-height: 1.5; }
 
 @media (prefers-reduced-motion: reduce) {
   .shell *, .shell *::before, .shell *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
